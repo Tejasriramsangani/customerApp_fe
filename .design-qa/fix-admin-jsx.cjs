@@ -1,0 +1,1 @@
+const fs=require('fs');const p='aslikaata_admin_fe/src/components/dispatch/DispatchPickupScreen.tsx';let s=fs.readFileSync(p,'utf8').replace("Remarks: {order.remarks}</span>}</span>","Remarks: {order.remarks}</span>}</span>}");fs.writeFileSync(p,s);

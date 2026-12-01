@@ -1,120 +1,163 @@
 "use client";
 
-import { Button } from '../ui';
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { Sparkles, ArrowRight, Truck, Scale, ShieldCheck } from 'lucide-react';
-import { BrandLogo } from '../common/BrandLogo';
+import React, { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
+import { useReducedMotion } from 'framer-motion';
+import styles from './HeroPromoCarousel.module.css';
 
 interface HeroPromoCarouselProps {
-  areaName: string;
   onBookPickup: () => void;
 }
 
-export const HeroPromoCarousel: React.FC<HeroPromoCarouselProps> = ({
-  areaName,
-  onBookPickup,
-}) => {
+const banners = [
+  {
+    src: '/hero/your-time-your-pickup.png',
+    alt: 'Your Time. Your Pickup. Schedule a pickup at your convenience.',
+    action: 'Schedule Pickup',
+    cta: { left: 3.86, top: 63, width: 31.6, height: 7.9 },
+  },
+  {
+    src: '/hero/clear-the-clutter-create-value.png',
+    alt: 'Clear the Clutter. Create Value. Turn everyday scrap into value.',
+    action: 'Sell Your Scrap',
+    cta: { left: 3.65, top: 59.8, width: 32.3, height: 8 },
+  },
+  {
+    src: '/hero/friendly-scrap-collection-service.png',
+    alt: 'Friendly People. Reliable Service. Professional scrap collection at your doorstep.',
+    action: 'Schedule Pickup',
+    cta: { left: 3.65, top: 64, width: 32.3, height: 8.3 },
+  },
+  {
+    src: '/hero/every-gram-counts-at-your-doorstep.png',
+    alt: 'Every Gram Counts. Accurate digital weighing at your doorstep.',
+    action: 'Book a Pickup',
+    cta: { left: 3.86, top: 64.37, width: 32, height: 8.34 },
+  },
+  {
+    src: '/hero/better-tomorrow-recycling-pickup.png',
+    alt: 'Your Scrap. A Better Tomorrow. Give recyclable materials a second life.',
+    action: 'Start Recycling',
+    cta: { left: 3.43, top: 59, width: 30.4, height: 7.9 },
+  },
+  {
+    src: '/hero/real-weight-real-value.png',
+    alt: 'Real Weight. Real Value. Accurate weights and fair prices.',
+    action: 'Schedule Pickup',
+    cta: { left: 4, top: 62.1, width: 31.4, height: 7.7 },
+  },
+  {
+    src: '/hero/bulk-scrap-pickup-made-easy.png',
+    alt: 'Got Scrap in Bulk? We’ve Got You. Convenient collection for businesses.',
+    action: 'Book Bulk Pickup',
+    cta: { left: 3.5, top: 59.7, width: 31.5, height: 7.8 },
+  },
+];
+
+export const HeroPromoCarousel: React.FC<HeroPromoCarouselProps> = ({ onBookPickup }) => {
   const [activeBanner, setActiveBanner] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const didSwipe = useRef(false);
   const reducedMotion = useReducedMotion();
 
-  const banners = [
-    {
-      id: 1,
-      badge: "REAL WEIGHT. REAL VALUE.",
-      headline: "Turn Your Scrap Into Real Value",
-      subtext: `Book certified doorstep scrap pickup in ${areaName || 'Vijayawada'} with live market rates.`,
-      cta: "Book a Pickup",
-      icon: <Truck className="w-36 h-36 text-emerald-400 stroke-[1]" />,
-    },
-    {
-      id: 2,
-      badge: "DIGITAL PRECISION",
-      headline: "Zero Weight Fraud Guarantee",
-      subtext: "ISO certified Bluetooth weighing scales with digital receipt generated on the spot.",
-      cta: "Schedule Now",
-      icon: <Scale className="w-36 h-36 text-amber-400 stroke-[1]" />,
-    },
-    {
-      id: 3,
-      badge: "INSTANT SETTLEMENT",
-      headline: "Cash or Direct UPI Payout",
-      subtext: "Receive money in your hand or UPI account the instant your scrap is weighed.",
-      cta: "Sell Scrap Today",
-      icon: <ShieldCheck className="w-36 h-36 text-teal-300 stroke-[1]" />,
-    },
-  ];
-
-  // Auto-advance banner every 6s
   useEffect(() => {
     if (isPaused || reducedMotion) return;
-    const timer = setInterval(() => {
-      setActiveBanner((prev) => (prev + 1) % banners.length);
+    const timer = window.setInterval(() => {
+      setActiveBanner((current) => (current + 1) % banners.length);
     }, 6000);
-    return () => clearInterval(timer);
-  }, [banners.length, isPaused, reducedMotion]);
+    return () => window.clearInterval(timer);
+  }, [isPaused, reducedMotion]);
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLElement>) => {
+    const touch = event.changedTouches[0];
+    touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+    didSwipe.current = false;
+    setIsPaused(true);
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
+    const touch = event.changedTouches[0];
+    if (touchStart.current && touch) {
+      const dx = touch.clientX - touchStart.current.x;
+      const dy = touch.clientY - touchStart.current.y;
+      didSwipe.current = Math.hypot(dx, dy) > 8;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+        const direction = dx > 0 ? -1 : 1;
+        setActiveBanner((current) => (current + direction + banners.length) % banners.length);
+      }
+    }
+    touchStart.current = null;
+    setIsPaused(false);
+  };
 
   return (
-    <div className="relative w-full rounded-2xl bg-brand text-white p-6 shadow-sm overflow-hidden">
-      {/* Ambient Radial Highlights */}
-
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeBanner}
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.3 }}
-          className="relative z-10 max-w-[85%] md:max-w-lg"
-        >
-          {/* Brand Logo in Banner */}
-          <div className="mb-2.5">
-            <BrandLogo variant="light" size="sm" />
-          </div>
-
-          {/* Headline */}
-          <h2 className="text-2xl md:text-3xl font-extrabold leading-tight">
-            {banners[activeBanner].headline}
-          </h2>
-
-          {/* Subtext */}
-          <p className="text-xs text-emerald-100/80 mt-1.5 leading-relaxed">
-            {banners[activeBanner].subtext}
-          </p>
-
-          {/* CTA Button */}
-          <motion.button
-            whileTap={{ scale: 0.95 }}
-            onClick={onBookPickup}
-            className="mt-3.5 px-4 py-2 rounded-xl bg-gold text-slate-950 text-xs font-bold shadow-lg  flex items-center gap-1.5 hover:brightness-105 transition-all"
-          >
-            <span>{banners[activeBanner].cta}</span>
-            <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-          </motion.button>
-        </motion.div>
-      </AnimatePresence>
-
-      {/* Decorative SVG Graphic */}
-      <div className="absolute -right-6 -bottom-4 opacity-30 pointer-events-none">
-        {banners[activeBanner].icon}
-      </div>
-
-      {/* Pagination Dots */}
-      <div className="relative mt-3 flex items-center justify-between z-20">
-        <Button className="text-xs text-white px-2" onClick={() => setIsPaused(value => !value)} aria-pressed={isPaused}>{isPaused ? 'Play slides' : 'Pause slides'}</Button>
-        <div className="flex items-center">
-        {banners.map((_, idx) => (
-          <Button
-            key={idx}
-            onClick={() => setActiveBanner(idx)}
-            className="w-11 h-11 bg-transparent"
-            aria-label={`Slide ${idx + 1}`}
-            aria-current={activeBanner === idx ? 'step' : undefined}
-          ><span className={`block h-1.5 rounded-full transition-all ${activeBanner === idx ? 'w-5 bg-gold' : 'w-1.5 bg-emerald-300'}`} /></Button>
-        ))}
+    <section
+      className={styles.carousel}
+      aria-label="ASLI KAATA pickup promotions"
+      aria-roledescription="carousel"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onFocusCapture={() => setIsPaused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setIsPaused(false);
+      }}
+    >
+      <div
+        className={styles.banner}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => {
+          touchStart.current = null;
+          didSwipe.current = true;
+          setIsPaused(false);
+        }}
+      >
+        <div className={styles.track} style={{ transform: `translateX(-${activeBanner * 100}%)` }}>
+          {banners.map((banner, index) => (
+            <div
+              key={banner.src}
+              className={styles.slide}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${index + 1} of ${banners.length}`}
+              aria-hidden={index !== activeBanner}
+            >
+              <div className={styles.artworkFrame}>
+                <Image
+                  src={banner.src}
+                  alt={banner.alt}
+                  fill
+                  preload={index === 0}
+                  sizes="100vw"
+                  draggable={false}
+                  className={styles.artwork}
+                />
+                <button
+                  type="button"
+                  className={styles.ctaHitArea}
+                  tabIndex={index === activeBanner ? 0 : -1}
+                  aria-label={banner.action}
+                  style={{
+                    left: `${banner.cta.left}%`,
+                    top: `${banner.cta.top}%`,
+                    width: `${banner.cta.width}%`,
+                    height: `${banner.cta.height}%`,
+                  }}
+                  onClick={(event) => {
+                    if (event.detail !== 0 && didSwipe.current) {
+                      event.preventDefault();
+                      didSwipe.current = false;
+                      return;
+                    }
+                    onBookPickup();
+                  }}
+                />
+              </div>
+            </div>
+          ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 };

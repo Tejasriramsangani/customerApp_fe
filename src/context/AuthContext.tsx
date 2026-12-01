@@ -52,7 +52,7 @@ export function AuthProvider({ children, previewUser }: { children: React.ReactN
         const cached = storedUser ? JSON.parse(storedUser) : {};
         const hydrated: CustomerUser = {
           ...cached,
-          id: meRes.data.id,
+          id: meRes.data.userId || meRes.data.id,
           mobile: meRes.data.mobile,
           roles: meRes.data.roles,
           status: meRes.data.status,

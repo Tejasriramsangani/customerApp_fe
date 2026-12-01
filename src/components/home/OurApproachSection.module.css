@@ -1,0 +1,53 @@
+.section { container: selling-steps / inline-size; width: 100%; min-width: 0; padding-block: 12px 4px; background: transparent; }
+.header { display: grid; grid-template-areas: "heading" "underline"; align-items: center; gap: 4px; margin-bottom: 8px; }
+.heading { grid-area: heading; min-width: 0; }
+.heading h2 { margin: 0; color: #1b5e3a; font: 700 18px/23px var(--font-heading), Manrope, sans-serif; letter-spacing: -.03em; }
+.heading p { margin: 2px 0 0; color: #575d59; font: 400 12px/17px var(--font-body), sans-serif; }
+.underline { grid-area: underline; display: block; width: 74px; height: 11px; }
+.cards:focus-visible { outline: 2px solid #1b5e3a; outline-offset: 3px; }
+.cards { position: relative; display: flex; gap: 11px; width: 100%; margin: 0; padding: 8px 0 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; list-style: none; }
+.cards::-webkit-scrollbar { display: none; }
+.card { position: relative; flex: 0 0 60%; height: clamp(250px, 70cqi, 285px); min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; border: 1px solid #d4e7d9; border-radius: 18px; background: #f0f7f2; }
+.ribbon { position: absolute; z-index: 2; top: 0; right: 12px; display: grid; width: 32px; height: 45px; place-items: center; padding-bottom: 6px; border-radius: 5px 5px 0 0; clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%); background: #1b5e3a; color: #fefefe; font: 700 14px/1 var(--font-heading), Manrope, sans-serif; }
+.copy { position: relative; z-index: 1; padding: 12px 12px 0; }
+.copy h3 { max-width: 100%; margin: 0; padding-right: 46px; color: #1b5e3a; font: 600 16px/21px var(--font-heading), Manrope, sans-serif; letter-spacing: -.025em; }
+.copy p { max-width: none; margin: 6px 0 0; color: #515653; font: 400 12px/1.5 var(--font-body), sans-serif; }
+.illustration { position: absolute; inset: auto 8px 6px; height: 132px; overflow: hidden; border-radius: 0 0 14px 14px; }
+.illustration img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+@container selling-steps (max-width: 310px) {
+  .card { flex-basis: 65%; height: 250px; }
+  .copy { padding: 10px 10px 0; }
+  .copy h3 { padding-right: 44px; font-size: 15px; line-height: 20px; }
+  .copy p { font-size: 11px; }
+  .illustration { height: 120px; }
+}
+@container selling-steps (min-width: 620px) {
+  .header { margin-bottom: 20px; }
+  .heading h2 { font-size: 24px; line-height: 32px; }
+  .heading p { font-size: 15px; line-height: 22px; }
+  .card { flex-basis: calc((100% - 11px) / 2); }
+  .card { height: 360px; }
+  .ribbon { top: -8px; right: 14px; width: 40px; height: 52px; font-size: 18px; }
+  .copy { padding: 40px 18px 0; }
+  .copy h3 { max-width: 100%; padding-right: 54px; font-size: 19px; line-height: 26px; }
+  .copy p { margin-top: 8px; font-size: 14px; line-height: 21px; }
+  .illustration { inset-inline: 0; height: 48%; }
+}
+@container selling-steps (min-width: 960px) {
+  .card { flex-basis: calc((100% - 56px) / 4); }
+  .card { height: 390px; }
+  .copy { padding-right: 18px; padding-left: 18px; }
+  .copy h3 { padding-right: 54px; font-size: 19px; line-height: 26px; }
+}
+@container selling-steps (min-width: 1400px) {
+  .header { gap: 12px; margin-bottom: 26px; }
+  .heading h2 { font-size: 56px; line-height: 68px; }
+  .heading p { margin-top: 8px; font-size: 32px; line-height: 42px; }
+  .underline { width: 170px; height: 20px; }
+  .cards { padding-top: 20px; }
+  .card { height: 604px; }
+  .copy { padding: 72px 32px 0; }
+  .copy h3 { max-width: 100%; padding-right: 92px; font-size: 36px; line-height: 44px; }
+  .copy p { max-width: none; margin-top: 14px; font-size: 28px; line-height: 1.5; }
+  .ribbon { top: -18px; right: 24px; width: 74px; height: 96px; font-size: 36px; }
+}

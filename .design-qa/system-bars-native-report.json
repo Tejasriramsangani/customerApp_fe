@@ -1,0 +1,505 @@
+{
+  "remoteRequestsIntercepted": 34,
+  "checks": [
+    {
+      "name": "native-onboarding-1",
+      "webviews": [
+        "[0,63][1080,2337]"
+      ],
+      "sources": [],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Transparent Scrap Prices\n\nKnow your scrap rates upfront with clear and fair pricing.\n\nGet Started\nSlide 2 of 5: Transparent Scrap Prices"
+    },
+    {
+      "name": "native-onboarding-2",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Transparent Scrap Prices\n\nKnow your scrap rates upfront with clear and fair pricing.\n\nGet Started\nSlide 2 of 5: Transparent Scrap Prices"
+    },
+    {
+      "name": "native-onboarding-3",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Accurate Digital Weighing\n\nGet precise weights with transparent digital measurements.\n\nGet Started\nSlide 3 of 5: Accurate Digital Weighing"
+    },
+    {
+      "name": "native-onboarding-4",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Verified Pickup Professionals\n\nEnjoy safe and reliable pickups from trusted professionals.\n\nGet Started\nSlide 4 of 5: Verified Pickup Professionals"
+    },
+    {
+      "name": "native-onboarding-5",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Instant & Secure Payments\n\nReceive your payment quickly and securely after pickup.\n\nGet Started\nSlide 5 of 5: Instant & Secure Payments"
+    },
+    {
+      "name": "native-login-gesture",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Log in or sign up\n\nBook scrap pickups and get fair value at your doorstep.\n\nMobile number\n+91\nContinue\n\nBy continuing, you agree to our Terms & Conditions and Privacy Policy."
+    },
+    {
+      "name": "native-login-keyboard",
+      "webviews": [
+        "[0,63][1080,1517]",
+        "[0,63][1080,1517]"
+      ],
+      "sources": [],
+      "width": 411,
+      "height": 554,
+      "dpr": 2.625,
+      "visualHeight": 553.90478515625,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 553.90478515625,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 553.90478515625,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Log in or sign up\n\nBook scrap pickups and get fair value at your doorstep.\n\nMobile number\n+91\nContinue\n\nBy continuing, you agree to our Terms & Conditions and Privacy Policy."
+    },
+    {
+      "name": "native-otp-keyboard",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "OTP Verification\n\nWe've sent a 6-digit verification code to\n\n+91 99999 99999\nTest OTP: 123456\nFILL\n\nSMS provider is in mock mode, so no SMS was sent. This code is shown here for testing only.\n\nResend OTP in 00:25\n\nVerify & Continue"
+    },
+    {
+      "name": "native-login-gesture",
+      "webviews": [
+        "[0,63][1080,2337]"
+      ],
+      "sources": [
+        "InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM",
+        "InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "mSource=InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM"
+      ],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Log in or sign up\n\nBook scrap pickups and get fair value at your doorstep.\n\nMobile number\n+91\nContinue\n\nBy continuing, you agree to our Terms & Conditions and Privacy Policy."
+    },
+    {
+      "name": "native-login-keyboard",
+      "webviews": [
+        "[0,63][1080,1517]",
+        "[0,63][1080,1517]"
+      ],
+      "sources": [
+        "InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM",
+        "InsetsSource id=3 type=ime frame=[0,1517][1080,2400] visibleFrame=[0,1517][1080,2400] visible=true flags= sideHint=BOTTOM",
+        "InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=3 type=ime frame=[0,1517][1080,2400] visibleFrame=[0,1517][1080,2400] visible=true flags= sideHint=BOTTOM",
+        "mSource=InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM"
+      ],
+      "width": 411,
+      "height": 554,
+      "dpr": 2.625,
+      "visualHeight": 553.90478515625,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 553.90478515625,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 553.90478515625,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Log in or sign up\n\nBook scrap pickups and get fair value at your doorstep.\n\nMobile number\n+91\nContinue\n\nBy continuing, you agree to our Terms & Conditions and Privacy Policy."
+    },
+    {
+      "name": "native-otp-keyboard",
+      "webviews": [
+        "[0,63][1080,1517]",
+        "[0,63][1080,1517]"
+      ],
+      "sources": [
+        "InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM",
+        "InsetsSource id=3 type=ime frame=[0,1517][1080,2400] visibleFrame=[0,1517][1080,2400] visible=true flags= sideHint=BOTTOM",
+        "InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=3 type=ime frame=[0,1517][1080,2400] visibleFrame=[0,1517][1080,2400] visible=true flags= sideHint=BOTTOM",
+        "mSource=InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM"
+      ],
+      "width": 411,
+      "height": 554,
+      "dpr": 2.625,
+      "visualHeight": 553.90478515625,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 553.90478515625,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 553.90478515625,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "OTP Verification\n\nWe've sent a 6-digit verification code to\n\n+91 99999 99999\nYou'll receive your OTP on\nWhatsApp\n.\n\nResend OTP in 00:25\n\nVerify & Continue"
+    },
+    {
+      "name": "native-otp-gesture",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [
+        "InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM",
+        "InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "mSource=InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM"
+      ],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "OTP Verification\n\nWe've sent a 6-digit verification code to\n\n+91 99999 99999\nYou'll receive your OTP on\nWhatsApp\n.\n\nResend OTP in 00:20\n\nVerify & Continue"
+    },
+    {
+      "name": "native-home-gesture",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [
+        "InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM",
+        "InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "mSource=InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM"
+      ],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Synthetic locality\nSynthetic preview address — not a real pickup location, Preview City\n\nHi, UI 👋\n\nScrap Collection\nMade Simple.\n\nBook a pickup from home in just a few steps.\n\nSchedule Pickup\nSlide 2 of 4\nToday's Scrap Prices\nView All\n♻️\nP"
+    },
+    {
+      "name": "native-location-sheet",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [
+        "InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM",
+        "InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "mSource=InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM"
+      ],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Synthetic locality\nSynthetic preview address — not a real pickup location, Preview City\n\nHi, UI 👋\n\nKnow the Weight.\nTrust the Value.\n\nTransparent digital weighing at your doorstep.\n\nSchedule Pickup\nSlide 3 of 4\nToday's Scrap Prices\nView Al"
+    },
+    {
+      "name": "native-scrap-rates",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [
+        "InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM",
+        "InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "mSource=InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM"
+      ],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Scrap Rates\nAll\n📦\nPaper\n📦\nPlastic\n📦\nMetal\nPaper\nPaper (sample)\n♻️\n₹10\n/kg\nPlastic\nPlastic (sample)\n♻️\n₹15\n/kg\nMetal\nMetal (sample)\n♻️\n₹20\n/kg\nHome\nScrap Rates\nRequest\nMy Pickups\nProfile"
+    },
+    {
+      "name": "native-my-pickups",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [
+        "InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM",
+        "InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "mSource=InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM"
+      ],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Synthetic locality\nSynthetic preview address — not a real pickup location, Preview City\nMy Pickups\n\nTrack active scrap bookings and view invoice receipts\n\nScheduled\nCompleted\nCancelled\nNo Active Pickups\n\nYou don't have any pending scrap col"
+    },
+    {
+      "name": "native-profile",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [
+        "InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM",
+        "InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "mSource=InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM"
+      ],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Synthetic locality\nSynthetic preview address — not a real pickup location, Preview City\nU\nUI Preview Customer\nVerified\n\n+91 0000000000\n\nSynthetic locality, Preview City\n\nMy Addresses\n\nManage pickup locations & landmarks\n\nPayment Preferences"
+    },
+    {
+      "name": "native-request-a-pickup",
+      "webviews": [
+        "[0,63][1080,2337]",
+        "[0,63][1080,2337]"
+      ],
+      "sources": [
+        "InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM",
+        "InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=49d30000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP",
+        "mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2274][1080,2400] visible=false flags=INVALID sideHint=NONE",
+        "mSource=InsetsSource id=93c30001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM"
+      ],
+      "width": 411,
+      "height": 866,
+      "dpr": 2.625,
+      "visualHeight": 866.2857055664062,
+      "shell": {
+        "x": 0,
+        "y": 0,
+        "width": 411.4285888671875,
+        "height": 866.2857055664062,
+        "top": 0,
+        "right": 411.4285888671875,
+        "bottom": 866.2857055664062,
+        "left": 0
+      },
+      "noOverflow": true,
+      "body": "Request Pickup\nSize of Scrap\n\nCan your scrap be carried on a bike?\n\nASLI KAATA\nSmall\nOur Rider\nLarge\nOur Mini Truck\nSelect Categories\n\nNote: We do not take wood and cotton scrap.\n\n📦\nPaper\nPaper (sample)\n📦\nPlastic\nPlastic (sample)\n📦\nMetal"
+    }
+  ]
+}

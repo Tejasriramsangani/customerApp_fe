@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" fill="none">
+  <defs><clipPath id="map"><circle cx="298" cy="171" r="141"/></clipPath></defs>
+  <!-- Pale skyline and a street map frame the collection vehicle. -->
+  <g fill="#E5F2E7"><path d="M57 308V212h18v-31h13v-38h6v38h18v31h15v96zm438 0V174h17v-29h12v-30h6v30h14v29h13v62h21v-21h20v93zM32 308v-56h18v-22h22v78zm548 0v-57h27v57z"/><path d="M124 310v-56h21v-39h24v95z"/></g>
+  <g fill="#fff" opacity=".8"><path d="M81 219h8v12h-8zm17 0h8v12h-8zm-17 24h8v12h-8zm17 0h8v12h-8zm419-40h8v12h-8zm16 0h8v12h-8zm-16 25h8v12h-8zm16 0h8v12h-8z"/></g>
+  <circle cx="298" cy="171" r="141" fill="#D9EEDD"/>
+  <g clip-path="url(#map)" stroke="#fff" stroke-width="9"><path d="m193 49 93 70 62 16 117 8M150 242l93-123 98-120M204 322l57-106 117-84 40-116M258 216l-50-40-67-30M271 290l-10-74 192 45M327 129l-9 77 116 5"/></g>
+  <ellipse cx="296" cy="243" rx="35" ry="9" fill="#B1DDBC"/>
+  <path d="M296 94c-31 0-56 24-56 55 0 37 43 91 51 100a7 7 0 0 0 10 0c9-10 51-63 51-100 0-31-25-55-56-55Z" fill="#058442"/>
+  <path d="M296 94v158c-13-14-56-67-56-103 0-31 25-55 56-55Z" fill="#00733B"/>
+  <circle cx="296" cy="146" r="26" fill="#fff"/>
+  <g stroke="#FFC615" stroke-width="9" stroke-linecap="round"><path d="m390 44 7-20m10 37 17-17m-5 34 22-5"/></g>
+  <g fill="#8BC744"><path d="M70 317c-21-24-5-45 12-27-8-38 23-50 33-17 14-19 34-5 24 14 29-5 33 18 15 30z"/><path d="M552 319c-9-15-4-28 8-23 0-28 25-28 27-7 20-7 28 10 12 20 13 0 14 12 14 12z"/></g>
+  <g fill="#63AB38"><path d="M107 319v-39c0-5 5-5 5 0v39zm465 0v-20c0-4 4-4 4 0v20z"/></g>
+  <ellipse cx="319" cy="326" rx="284" ry="12" fill="#E7F3E9"/>
+  <!-- Scrap: an appliance, bundled newspaper, metal and cardboard. -->
+  <g stroke="#787D76" stroke-width="2"><path d="m433 198 46-9 10 48-46 8z" fill="#959B94"/><circle cx="449" cy="207" r="6" fill="#5E6660"/><circle cx="469" cy="203" r="6" fill="#5E6660"/><path d="m442 223 36-7 3 15-36 7z" fill="#69716A"/><path d="m482 185 29 11-17 45-29-11z" fill="#F7F8EE"/><path d="m488 194 14 5m-17 2 14 5m-17 2 14 5m-17 2 14 5"/><path d="m502 219 31-17 19 34-31 17z" fill="#D9AB65" stroke="#BE985E"/><path d="m511 222 14-8 12 20-14 8z" fill="#fff" stroke="none"/><path d="m516 221 9 15m-5-18 9 15" stroke="#A5A99D"/></g>
+  <!-- Bundled newspapers sit above the open cargo bed. -->
+  <g transform="rotate(-13 423 229)"><rect x="408" y="208" width="31" height="25" rx="2" fill="#FAF6E6" stroke="#B9B8A6"/><path d="M411 213h25m-25 5h25m-25 5h25m-25 5h25" stroke="#9BA091"/><path d="M422 208v25" stroke="#BF9253" stroke-width="3"/></g>
+  <!-- Piaggio-style open cargo three-wheeler, rendered as vector artwork. -->
+  <path d="M398 241h158v62H398z" fill="#FFD031" stroke="#E5AD0E" stroke-width="2"/>
+  <path d="M403 241h151v8H403z" fill="#F2B511"/>
+  <path d="M397 203h-48c-18 0-29 9-34 26l-17 48-3 29c0 13 14 20 31 20h49c14 0 22-10 22-24Z" fill="#FFCE21" stroke="#D8A80C" stroke-width="2"/>
+  <path d="M345 213c-10 0-14 5-18 15l-12 33h43l6-48Z" fill="#BCE9DF" stroke="#365A4E" stroke-width="4"/>
+  <path d="m345 216-25 42h8l25-42" fill="#E8FAF2" opacity=".8"/>
+  <rect x="369" y="214" width="19" height="46" rx="7" fill="#354E42" stroke="#D8A80C" stroke-width="2"/>
+  <path d="M363 265v39c0 10 6 15 15 15h11m8-105v87M302 273h57" stroke="#E2AC0B" stroke-width="2"/>
+  <rect x="374" y="272" width="12" height="4" rx="2" fill="#364638"/>
+  <path d="M405 255h142m-142 16h142m-142 18h142" stroke="#E7B211" stroke-width="2"/>
+  <path d="M306 306h251" stroke="#39463B" stroke-width="6" stroke-linecap="round"/>
+  <path d="M330 299c-21-1-36 9-39 22l48 2" fill="#FFD836" stroke="#DEAA0A" stroke-width="2"/>
+  <path d="M497 307c4-22 39-25 44 3" stroke="#E2AC0A" stroke-width="8"/>
+  <g fill="#38463E" stroke="#27362E" stroke-width="3"><ellipse cx="317" cy="320" rx="18" ry="24" transform="rotate(16 317 320)"/><ellipse cx="516" cy="317" rx="18" ry="24" transform="rotate(16 516 317)"/></g>
+  <g fill="#DCE1D8" stroke="#A8B0A4" stroke-width="3"><ellipse cx="317" cy="320" rx="10" ry="14" transform="rotate(16 317 320)"/><ellipse cx="516" cy="317" rx="10" ry="14" transform="rotate(16 516 317)"/></g>
+  <path d="m325 300-7 22" stroke="#838D83" stroke-width="4"/>
+  <g fill="#FFF8D4" stroke="#364638" stroke-width="3"><ellipse cx="302" cy="284" rx="5" ry="8"/><ellipse cx="347" cy="284" rx="7" ry="9"/></g>
+  <path d="m474 258 10 16-9-1-4-7-6 10-10-5 12-18zm23 18-18 1 5-8h8l-6-10 9-5 11 20zm-28 20 8-16 4 8-4 7h12v10h-23z" fill="#258A43"/>
+  <path d="m310 242-8-2v19" stroke="#3D5E4A" stroke-width="4" stroke-linecap="round"/>
+</svg>

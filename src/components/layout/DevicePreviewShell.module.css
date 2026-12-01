@@ -1,0 +1,64 @@
+.preview {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  width: 100%;
+  height: var(--customer-viewport-height, 100dvh);
+  overflow: hidden;
+  background: #fefefe;
+}
+
+.stage {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.device {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 430px;
+  height: 100%;
+  flex-direction: column;
+  background: #fefefe;
+}
+
+/* The desktop phone preview never constrains an installed app or a tablet. */
+.preview[data-native="true"] { flex-direction: column; background: #fefefe; }
+.preview[data-native="true"] .stage { position: relative; align-items: stretch; }
+.preview[data-native="true"] .device {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  transform: none;
+  box-shadow: none;
+}
+
+@media (min-width: 900px) {
+  .preview {
+    height: 100dvh;
+    flex-direction: column;
+    background: #f1f3f2;
+  }
+
+  .stage { position: relative; align-items: center; }
+
+  .device {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--preview-device-width);
+    max-width: none;
+    height: var(--preview-device-height);
+    transform: translate(-50%, -50%) scale(var(--preview-device-scale));
+    transform-origin: center;
+    box-shadow: 0 8px 24px rgb(17 24 39 / 10%);
+  }
+}

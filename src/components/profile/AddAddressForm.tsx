@@ -1,10 +1,11 @@
 ﻿"use client";
 
+import { LocationReviewDialog, useLocationLayerBack } from "../location/LocationReviewDialog";
 import { Button } from "../ui";
+import shared from "../location/LocationScreenHeader.module.css";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  Crosshair,
   Search,
   MapPin,
   Loader2,
@@ -21,6 +22,7 @@ import { LocationSearchScreen } from "../location/LocationSearchScreen";
 import { useLocationAccess } from "../location/useLocationAccess";
 import { useLocation } from "../../context/LocationContext";
 import type { AddressLabel, SavedAddress } from "../../lib/address-helpers";
+import { CurrentLocationIcon } from "../location/CurrentLocationIcon";
 
 export interface PickedPlace {
   areaName: string;
@@ -32,6 +34,8 @@ export interface PickedPlace {
   longitude: number;
 }
 interface AddAddressFormProps {
+  initialAddress?: SavedAddress | null;
+  portalContainer?: HTMLElement | null;
   onSaved: (address: SavedAddress) => void | Promise<void>;
   onCancel: () => void;
   initialPlace?: PickedPlace | null;
@@ -56,6 +60,8 @@ const LABEL_CHOICES: Array<{
 /** The existing address form and API serve both profile/booking and the location-onboarding flow. */
 export const AddAddressForm: React.FC<AddAddressFormProps> = ({
   onSaved,
+  initialAddress = null,
+  portalContainer,
   onCancel,
   initialPlace = null,
   defaultLabel = "HOME",
@@ -68,18 +74,21 @@ export const AddAddressForm: React.FC<AddAddressFormProps> = ({
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  useLocationLayerBack(mapOpen, () => setMapOpen(false));
+  useLocationLayerBack(searchOpen, () => setSearchOpen(false));
   const [origin, setOrigin] = useState<DevicePosition | null>(null);
   const [mapTarget, setMapTarget] = useState<{
     latitude?: number;
     longitude?: number;
   }>({});
   const [picked, setPicked] = useState<PickedPlace | null>(initialPlace);
-  const [label, setLabel] = useState<AddressLabel>(defaultLabel);
-  const [labelName, setLabelName] = useState("");
-  const [houseNumber, setHouseNumber] = useState("");
-  const [line2, setLine2] = useState("");
-  const [landmark, setLandmark] = useState("");
+  const [label, setLabel] = useState<AddressLabel>(initialAddress ? initialAddress.label || "OTHER" : defaultLabel);
+  const [labelName, setLabelName] = useState(initialAddress?.labelName || "");
+  const [houseNumber, setHouseNumber] = useState(initialAddress?.houseNumber || "");
+  const [line2, setLine2] = useState(initialAddress?.line2 || "");
+  const [landmark, setLandmark] = useState(initialAddress?.landmark || "");
   const [saving, setSaving] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -106,7 +115,7 @@ export const AddAddressForm: React.FC<AddAddressFormProps> = ({
     !!picked.city &&
     !!picked.state &&
     !!picked.formattedAddress;
-  const handleSave = async () => {
+  const handleSave = async (confirmed = false) => {
     if (savingRef.current) return;
     if (!picked || !validPlace) {
       setError(
@@ -122,24 +131,29 @@ export const AddAddressForm: React.FC<AddAddressFormProps> = ({
       });
       return;
     }
+    if (!confirmed) { setError(""); setReviewing(true); return; }
     savingRef.current = true;
     setSaving(true);
     setError("");
     try {
-      const res = await apiClient.post<SavedAddress>("/customer/addresses", {
+      const payload = {
         line1: picked.formattedAddress,
         line2: line2.trim() || undefined,
         houseNumber: houseNumber.trim() || undefined,
         landmark: landmark.trim() || undefined,
         label,
         labelName:
-          label === "OTHER" ? labelName.trim() || undefined : undefined,
+          label === "OTHER" ? labelName.trim() : "",
         city: picked.city,
         state: picked.state,
         pincode: picked.pincode,
         coordinates: [picked.longitude, picked.latitude],
-      });
-      if (res.success && (res.data?._id || res.data?.id))
+      };
+      const originalId = initialAddress?._id || initialAddress?.id;
+      const res = originalId
+        ? await apiClient.put<SavedAddress>(`/customer/addresses/${encodeURIComponent(originalId)}`, payload)
+        : await apiClient.post<SavedAddress>("/customer/addresses", payload);
+      if (res.success && (res.data?._id || res.data?.id) && (!originalId || String(res.data._id || res.data.id) === originalId))
         await onSaved(res.data);
       else
         setError(
@@ -160,13 +174,13 @@ export const AddAddressForm: React.FC<AddAddressFormProps> = ({
       setSaving(false);
     }
   };
-  const portal =
+  const portal = portalContainer || (
     typeof document !== "undefined"
       ? document.getElementById("customer-mobile-shell") || document.body
-      : null;
+      : null);
 
   return (
-    <div className="p-3 rounded-2xl border border-emerald-300 bg-emerald-50/40 space-y-4 mt-2">
+    <div className={`${shared.form} space-y-4 mt-2`}>
       {!hideTitle && (
         <h4 className="text-base font-bold text-brand">
           {onSelected ? "Location Details" : "Add New Address"}
@@ -180,7 +194,7 @@ export const AddAddressForm: React.FC<AddAddressFormProps> = ({
             disabled={access.locating}
             className="w-full flex items-center gap-2"
           >
-            <Crosshair className="w-5 h-5" />
+            <CurrentLocationIcon />
             {access.locating
               ? "Detecting location…"
               : "Use my current location"}
@@ -308,29 +322,35 @@ export const AddAddressForm: React.FC<AddAddressFormProps> = ({
       )}
       <div className="flex gap-2 sticky bottom-0 bg-emerald-50 py-2">
         {!hideCancel && (
-          <Button variant="secondary" onClick={onCancel} disabled={saving}>
+          <Button className={`${shared.locationCta} ${shared.cancelCta}`} onClick={onCancel} disabled={saving}>
             Cancel
           </Button>
         )}
         <Button
           onClick={() => void handleSave()}
           disabled={!validPlace || saving}
-          className="flex-1 py-3 rounded-xl bg-brand text-white text-sm font-bold disabled:opacity-50 flex items-center justify-center gap-2"
+          className={`${shared.locationCta} flex-1 bg-brand text-white disabled:opacity-50 flex items-center justify-center gap-2`}
         >
           {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-          {onSelected ? "Use This Address" : "Save Address"}
+          {onSelected ? "Use This Address" : initialAddress ? "Save Changes" : "Save Address"}
         </Button>
       </div>
-      {mapOpen && (
+      {portal && reviewing && createPortal(
+        <LocationReviewDialog title="Confirm Details" busy={saving} onEdit={() => setReviewing(false)} onConfirm={() => void handleSave(true)}>
+          <p className="font-semibold text-slate-900">{label === "OTHER" ? labelName.trim() || "Other" : label === "WORK" ? "Work" : "Home"}</p>
+          <p>{[houseNumber.trim(), line2.trim(), picked?.formattedAddress, landmark.trim()].filter(Boolean).join(", ")}</p>
+          {error && <p role="alert" className="text-rose-700 mt-3">{error}</p>}
+        </LocationReviewDialog>, portal)}
+      {portal && mapOpen && createPortal(
         <MapPinPicker
+          inline
           latitude={mapTarget.latitude}
           longitude={mapTarget.longitude}
           currentPosition={origin}
           onSearch={() => setSearchOpen(true)}
           onConfirm={handlePinned}
           onClose={() => setMapOpen(false)}
-        />
-      )}
+        />, portal)}
       {portal &&
         searchOpen &&
         createPortal(

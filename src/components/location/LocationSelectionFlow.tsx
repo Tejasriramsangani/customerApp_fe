@@ -1,25 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowLeft,
-  Crosshair,
-  Home,
   Loader2,
-  MapPin,
+  History,
   Plus,
   Search,
 } from "lucide-react";
 import { Button } from "../ui";
 import viewportStyles from "./LocationViewport.module.css";
+import styles from "./LocationSelectionFlow.module.css";
+import { SavedAddressList } from "./SavedAddressList";
+import { useSavedAddresses } from "./useSavedAddresses";
+import { readRecentLocations, rememberLocation } from "../../lib/recent-locations";
+import { LocationScreenHeader } from "./LocationScreenHeader";
 import { useAuth } from "../../context/AuthContext";
 import { LocationData, useLocation } from "../../context/LocationContext";
-import { apiClient } from "../../lib/api-client";
 import {
-  addressIdOf,
-  addressLine,
-  addressTitle,
   addressToLocation,
   nextAddressLabel,
   SavedAddress,
@@ -29,11 +27,15 @@ import { AddAddressForm, PickedPlace } from "../profile/AddAddressForm";
 import { MapPinPicker } from "./MapPinPicker";
 import { LocationSearchScreen } from "./LocationSearchScreen";
 import { useLocationAccess } from "./useLocationAccess";
+import { CurrentLocationIcon } from "./CurrentLocationIcon";
+import { useLocationLayerBack } from "./LocationReviewDialog";
 
 interface Props {
   onClose: () => void;
   onSelectLocation?: (location: LocationData) => void;
   initialHint?: string;
+  mode?: "preLogin" | "account";
+  requestCurrentLocationOnOpen?: boolean;
 }
 type View = "entry" | "search" | "map" | "details";
 
@@ -42,30 +44,40 @@ export function LocationSelectionFlow({
   onClose,
   onSelectLocation,
   initialHint,
+  mode = "account",
+  requestCurrentLocationOnOpen = false,
 }: Props) {
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const preLogin = mode === "preLogin";
+  const { isLoading: authLoading } = useAuth();
+  const { owner, addresses, loading: addressesPending, error: addressError, refresh } = useSavedAddresses(!preLogin);
   const { location, setLocation } = useLocation();
+  const [purpose, setPurpose] = useState<"pickup" | "save">("pickup");
+  const [recent, setRecent] = useState<{ scope: string; places: PickedPlace[] }>({ scope: "", places: [] });
   const [view, setView] = useState<View>("entry");
   const [searchFrom, setSearchFrom] = useState<"entry" | "map">("entry");
   const [mapFrom, setMapFrom] = useState<"entry" | "search">("entry");
   const [query, setQuery] = useState("");
+  useLocationLayerBack(preLogin && !!query.trim(), () => setQuery(""));
   const [mapOpen, setMapOpen] = useState(false);
   const [detectOnOpen, setDetectOnOpen] = useState(false);
   const [target, setTarget] = useState<Partial<LocationData>>({});
   const [selected, setSelected] = useState<PickedPlace | null>(null);
   const [origin, setOrigin] = useState<DevicePosition | null>(null);
-  const [saved, setSaved] = useState<{ owner: string; list: SavedAddress[] }>({
-    owner: "",
-    list: [],
-  });
-  const [loading, setLoading] = useState(false);
-  const [addressError, setAddressError] = useState("");
-  const owner = isAuthenticated ? user?.id || "" : "";
+  const recentScope = owner || "guest";
+  const previousRecentScope = useRef(recentScope);
+  useEffect(() => {
+    if (preLogin) {
+      const timer = window.setTimeout(() => setRecent({ scope: "", places: [] }), 0);
+      return () => window.clearTimeout(timer);
+    }
+    if (previousRecentScope.current !== recentScope) { try { sessionStorage.removeItem("aslikaata:recent:" + previousRecentScope.current); } catch {} previousRecentScope.current = recentScope; }
+    const timer = window.setTimeout(() => setRecent({ scope: recentScope, places: readRecentLocations(recentScope) }), 0);
+    return () => window.clearTimeout(timer);
+  }, [preLogin, recentScope]);
   const activeOwner = useRef(owner);
   useEffect(() => {
     activeOwner.current = owner;
   }, [owner]);
-  const addresses = saved.owner === owner && owner ? saved.list : [];
   const access = useLocationAccess((position) => {
     setOrigin(position);
     setTarget(position);
@@ -74,39 +86,15 @@ export function LocationSelectionFlow({
     setView("map");
     setMapFrom("entry");
   });
-
-  const refresh = useCallback(async () => {
-    if (!owner) {
-      setSaved({ owner: "", list: [] });
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setAddressError("");
-    try {
-      const result = await apiClient.get<SavedAddress[]>("/customer/addresses");
-      if (activeOwner.current !== owner) return;
-      if (!result.success || !Array.isArray(result.data))
-        throw new Error("Could not load your saved addresses.");
-      setSaved({ owner, list: result.data });
-    } catch {
-      if (activeOwner.current === owner)
-        setAddressError("Could not load your saved addresses. Please retry.");
-    } finally {
-      if (activeOwner.current === owner) setLoading(false);
-    }
-  }, [owner]);
+  const requestLocation = access.request;
+  const initialLocationRequest = useRef(false);
   useEffect(() => {
-    // Fetch is tied to authenticated identity; schedule it so identity cleanup runs before the request.
-    const timer = window.setTimeout(() => void refresh(), 0);
-    return () => window.clearTimeout(timer);
-  }, [refresh]);
-  useEffect(
-    () => () => {
-      activeOwner.current = "";
-    },
-    [],
-  );
+    if (!requestCurrentLocationOnOpen || initialLocationRequest.current) return;
+    initialLocationRequest.current = true;
+    void requestLocation();
+  }, [requestCurrentLocationOnOpen, requestLocation]);
+
+  useEffect(() => () => { activeOwner.current = ""; }, []);
 
   const finish = (place: LocationData) => {
     const confirmed: LocationData = {
@@ -116,17 +104,25 @@ export function LocationSelectionFlow({
       landmark: place.landmark || "",
       addressId: place.addressId,
     };
-    setLocation(confirmed);
-    onSelectLocation?.(confirmed);
+    if (onSelectLocation) onSelectLocation(confirmed);
+    else setLocation(confirmed);
     onClose();
   };
   const openSearch = (from: "entry" | "map") => {
+    if (from === "entry") { setPurpose("pickup"); }
     setSearchFrom(from);
+    if (preLogin) {
+      setMapOpen(false);
+      setView("entry");
+      return;
+    }
     setView("search");
   };
   const addAddress = () => {
+    setPurpose("save");
+
     setTarget({ latitude: location.latitude, longitude: location.longitude });
-    setDetectOnOpen(true);
+    setDetectOnOpen(false);
     setMapFrom("entry");
     setMapOpen(true);
     setView("map");
@@ -142,87 +138,75 @@ export function LocationSelectionFlow({
   };
   const afterSaved = async (address: SavedAddress) => {
     if (activeOwner.current !== owner || !owner) return;
-    setSaved((previous) => ({
-      owner,
-      list: [
-        ...(previous.owner === owner
-          ? previous.list.filter((a) => addressIdOf(a) !== addressIdOf(address))
-          : []),
-        address,
-      ],
-    }));
     await refresh();
     if (activeOwner.current === owner) finish(addressToLocation(address));
+  };
+
+  // Hide only the informational accuracy notice here; actionable errors remain visible.
+  const accuracyNotice = "Your device returned an approximate location. Adjust the pin to your doorstep before confirming.";
+  const visibleNotice = [access.error, initialHint].find((message) => message && message !== accuracyNotice);
+  const currentLocationAction = (
+    <button type="button" disabled={access.locating} aria-busy={access.locating} onClick={() => { setPurpose("pickup"); void access.request(); }} className={styles.action}>
+      {access.permissionGranted ? <CurrentLocationIcon /> : <span className={styles.toggle} aria-hidden="true">{access.locating ? <Loader2 className="animate-spin" /> : <span />}</span>}
+      <span>{preLogin
+        ? access.locating ? "Detecting location..." : access.permissionGranted ? "Use Current Location" : "Turn on Location"
+        : access.locating ? <>Detecting<br />location&hellip;</> : access.permissionGranted ? <>Use Current<br />Location</> : <>Turn on<br />Location</>}</span>
+    </button>
+  );
+  const selectSearchPlace = (place: LocationData) => {
+    if (!preLogin && place.latitude != null && place.longitude != null)
+      setRecent({ scope: recentScope, places: rememberLocation(recentScope, { ...place, state: place.state || "", latitude: place.latitude, longitude: place.longitude }) });
+    setTarget(place);
+    setDetectOnOpen(false);
+    setMapFrom(preLogin ? "entry" : searchFrom === "map" ? mapFrom : "search");
+    setMapOpen(true);
+    setView("map");
   };
 
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
-      className={`absolute inset-0 z-50 bg-canvas flex flex-col ${viewportStyles.screen}`}
+      className={`absolute inset-0 z-50 flex flex-col ${viewportStyles.screen} ${styles.screen} ${preLogin ? styles.preLogin : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label="Select Your Location"
     >
-      <header className="shrink-0 p-4 bg-white border-b border-slate-100">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            aria-label="Back from location selection"
-            onClick={onClose}
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <h2 className="text-lg font-bold text-brand">Select Your Location</h2>
+      <LocationScreenHeader title="Select Your Location" onBack={onClose} backLabel="Back from location selection" />
+      {preLogin ? (
+        <LocationSearchScreen
+          embedded
+          query={query}
+          onQueryChange={setQuery}
+          onBack={onClose}
+          bias={target.latitude != null && target.longitude != null ? { latitude: target.latitude, longitude: target.longitude } : undefined}
+          locating={access.locating}
+          onCurrentLocation={() => void access.request()}
+          onSelect={selectSearchPlace}
+          emptyState={<>
+            <div className={`${styles.actions} ${styles.singleAction}`}>{currentLocationAction}</div>
+            {visibleNotice && <p role="status" className={styles.warning}>{visibleNotice}</p>}
+          </>}
+        />
+      ) : <>
+        <div className={styles.searchSection}>
+          <button type="button" onClick={() => openSearch("entry")} className={styles.search}><Search aria-hidden="true" /><span>Search an area or address</span></button>
         </div>
-        <Button
-          variant="secondary"
-          onClick={() => openSearch("entry")}
-          className="mt-4 w-full flex items-center justify-between gap-2 text-sm text-slate-500"
-        >
-          <span>Search an area or address</span>
-          <Search className="w-5 h-5 text-brand" />
-        </Button>
-      </header>
-      <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-safe space-y-5">
-        <div className="grid grid-cols-2 gap-3">
-          <Button
-            variant="secondary"
-            disabled={access.locating}
-            onClick={() => void access.request()}
-            className="flex flex-col items-start gap-3 p-4 text-left"
-          >
-            <Crosshair
-              className={`w-5 h-5 text-brand ${access.locating ? "animate-spin" : ""}`}
-            />
-            <span>
-              {access.locating ? "Detecting location…" : "Turn on Location"}
-            </span>
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={addAddress}
-            className="flex flex-col items-start gap-3 p-4 text-left"
-          >
-            <Plus className="w-5 h-5 text-brand" />
-            <span>Add New Address</span>
-          </Button>
+        <main className={styles.main}>
+        <div className={styles.actions}>
+          {currentLocationAction}
+          <button type="button" onClick={addAddress} className={styles.action}><span className={styles.addIcon}><Plus aria-hidden="true" /></span><span>Add New<br />Address</span></button>
         </div>
-        {(initialHint || access.error) && (
+        {visibleNotice && (
           <p
             role="status"
-            className="text-xs text-amber-800 rounded-xl bg-amber-50 p-3"
+            className={styles.warning}
           >
-            {access.error || initialHint}
+            {visibleNotice}
           </p>
         )}
-        <section aria-labelledby="saved-addresses-title" className="space-y-3">
-          <h3
-            id="saved-addresses-title"
-            className="text-xs font-bold tracking-wider text-slate-500"
-          >
-            SAVED ADDRESSES
-          </h3>
-          {(authLoading || loading) && (
+        <section aria-label="Saved addresses" className={styles.saved}>
+          {addresses.length > 0 && <h3 className={styles.savedTitle}>SAVED ADDRESSES</h3>}
+          {addressesPending && (
             <p
               role="status"
               className="flex items-center gap-2 text-sm text-slate-500"
@@ -230,15 +214,6 @@ export function LocationSelectionFlow({
               <Loader2 className="w-4 h-4 animate-spin" />
               Loading your addresses…
             </p>
-          )}
-          {!authLoading && !loading && !owner && (
-            <div className="bg-white rounded-2xl p-5 text-sm text-slate-500">
-              <Home className="w-6 h-6 text-brand mb-3" />
-              <p>
-                Your saved addresses will appear after you sign in. You can
-                search and confirm a pickup location now.
-              </p>
-            </div>
           )}
           {addressError && (
             <div role="alert" className="text-sm text-rose-700 space-y-2">
@@ -248,42 +223,27 @@ export function LocationSelectionFlow({
               </Button>
             </div>
           )}
-          {!!owner && !loading && !addressError && addresses.length === 0 && (
-            <p className="text-sm text-slate-500 p-5 bg-white rounded-2xl">
-              No saved addresses yet. Add your first pickup address.
-            </p>
+          {!addressesPending && !addressError && addresses.length === 0 && (
+            <div className={styles.empty}>
+              {/* Exact supplied local illustration; the adjacent text conveys the empty state. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/illustrations/Frame%2070.png" alt="" width={1579} height={999} className={styles.illustration} />
+              <p className={styles.emptyCaption}>You don&rsquo;t have any saved addresses yet.</p>
+              <h3 className={styles.emptyHeading}>Add a new address and<br />continue booking.</h3>
+              <svg className={styles.underline} viewBox="0 0 200 14" aria-hidden="true"><path d="M3 11Q100-5 197 10Q100 3 3 14Z" fill="#FFC615" /></svg>
+            </div>
           )}
-          <ul className="bg-white rounded-2xl overflow-hidden divide-y divide-slate-100">
-            {addresses.map((address) => (
-              <li key={addressIdOf(address)}>
-                <Button
-                  variant="ghost"
-                  onClick={() => finish(addressToLocation(address))}
-                  className="w-full p-4 flex items-start gap-3 text-left rounded-none"
-                >
-                  <MapPin className="w-5 h-5 text-brand shrink-0 mt-1" />
-                  <span>
-                    <span className="block text-sm font-bold text-slate-900">
-                      {addressTitle(address)}
-                      {address.isDefault ? " · Primary" : ""}
-                    </span>
-                    <span className="block text-xs text-slate-500 mt-1 leading-relaxed">
-                      {[
-                        addressLine(address),
-                        address.city,
-                        address.state,
-                        address.pincode,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </span>
-                  </span>
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <SavedAddressList addresses={addresses} selectedId={location.addressId} onSelect={address => finish(addressToLocation(address))} />
         </section>
+        {!authLoading && recent.scope === recentScope && recent.places.length > 0 && <section className={styles.saved} aria-label="Recently searched locations">
+          <h3 className={styles.savedTitle}>RECENTLY SEARCHED</h3>
+          <ul className={styles.addressList}>{recent.places.map((place) => <li key={place.latitude + ',' + place.longitude}>
+            <button type="button" className={styles.addressCard} onClick={() => { setPurpose("pickup"); setTarget(place); setDetectOnOpen(false); setMapFrom("entry"); setMapOpen(true); setView("map"); }}>
+              <span className={styles.iconContainer}><History className={styles.addressIcon} aria-hidden="true" /></span><span><span className={styles.addressLabel}>{place.areaName}</span><span className={styles.addressDetails}>{place.formattedAddress}</span></span>
+            </button></li>)}</ul>
+        </section>}
       </main>
+      </>}
       {mapOpen && (
         <MapPinPicker
           inline
@@ -295,39 +255,26 @@ export function LocationSelectionFlow({
           onClose={backMap}
           onSearch={() => openSearch("map")}
           onConfirm={(place) => {
+            if (preLogin || purpose === "pickup") { finish({ ...place, source: "manual" }); return; }
             setSelected(place);
             setView("details");
           }}
         />
       )}
-      {selected && (
+      {!preLogin && selected && (
         <section
           className={`absolute inset-0 z-[70] bg-canvas flex flex-col ${viewportStyles.screen} ${view === "details" ? "" : "hidden"}`}
           aria-label="Location Details"
         >
-          <header className="shrink-0 p-4 bg-white border-b border-slate-100 flex items-center gap-3">
-            <Button
-              variant="ghost"
-              aria-label="Back to map"
-              onClick={() => setView("map")}
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-            <h2 className="text-lg font-bold text-brand">Location Details</h2>
-          </header>
+          <LocationScreenHeader title="Location Details" onBack={() => setView("map")} backLabel="Back to map" />
           <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-safe">
-            {owner && user && (
-              <p className="text-xs text-slate-500 mb-3">
-                Saving to {user.fullName || user.mobile}’s account
-              </p>
-            )}
             <AddAddressForm
               key={owner || "guest"}
               initialPlace={selected}
               defaultLabel={nextAddressLabel(addresses)}
               hideTitle
               onCancel={() => setView("map")}
-              onEditPlace={() => setView("map")}
+              onEditPlace={() => { setTarget(selected); setDetectOnOpen(false); setMapOpen(true); setView("map"); }}
               onSaved={afterSaved}
               onSelected={
                 owner
@@ -344,7 +291,7 @@ export function LocationSelectionFlow({
           </div>
         </section>
       )}
-      {view === "search" && (
+      {!preLogin && view === "search" && (
         <LocationSearchScreen
           query={query}
           onQueryChange={setQuery}
@@ -352,13 +299,7 @@ export function LocationSelectionFlow({
           bias={target.latitude != null && target.longitude != null ? { latitude: target.latitude, longitude: target.longitude } : undefined}
           locating={access.locating}
           onCurrentLocation={() => void access.request()}
-          onSelect={(place) => {
-            setTarget(place);
-            setDetectOnOpen(false);
-            setMapFrom(searchFrom === "map" ? mapFrom : "search");
-            setMapOpen(true);
-            setView("map");
-          }}
+          onSelect={selectSearchPlace}
         />
       )}
       {access.dialog}

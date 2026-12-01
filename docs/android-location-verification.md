@@ -5,22 +5,12 @@
 The customer APK uses Capacitor 8, application ID `com.aslikaata.customer`,
 bundled static files, and the default `https://localhost` origin. It does not
 load a hosted frontend or laptop development server. The frontend's public Maps
-key is embedded at build time. The synced assets contain the configured browser
-key and `http://52.64.91.185:4000/api/v1` backend endpoint (verified without printing
-the key). No environment values or deployment settings were changed.
-
-Read-only checks of that backend returned:
-
-| Endpoint | Result |
-| --- | --- |
-| `/api/v1/geo/search-config` | HTTP 404 |
-| `/api/v1/geo/map-config` | HTTP 200; no Google provider/configured metadata |
-
-The local backend has a Google Places (New) implementation with autocomplete
-enabled and a two-character minimum. The deployed endpoint therefore does not
-match the local implementation. A local backend `.env` cannot configure AWS.
-The APK cannot provide the intended Google autocomplete against the currently
-observed deployed routes. Deployment remains a separate, unperformed action.
+key is embedded at build time. Production app builds target
+`https://api.aslikaata.in/api/v1`; local Android debug builds use
+`http://localhost:4000/api/v1` through ADB reverse. Older observations below
+targeted the superseded IP endpoint and are historical, not evidence about
+current production routes. This workspace cannot currently reach that host to
+recheck the routes.
 
 ## Issue-by-issue status
 
@@ -58,11 +48,11 @@ observed deployed routes. Deployment remains a separate, unperformed action.
    changed. Physical status bar and keyboard behavior remains pending.
 7. **Top map search:** removed only the large yellow map-header search control.
    The manual entry/search screen and error-recovery search action remain.
-8. **Network/build:** INTERNET and location permissions, the backend's existing
-   cleartext exception, mixed-content setting, static export, package ID, and
-   bundled API origin were inspected. No production endpoint or network-security
-   restrictions were relaxed. HTTPS backend migration requires an approved
-   reachable endpoint; none was invented.
+8. **Network/build:** INTERNET and location permissions, the HTTPS-only release
+   network policy, debug-only localhost exception, static export, package ID, and
+   bundled API origin are configured. The production API domain is now known;
+   live API route and physical-device verification remain pending because this
+   workspace cannot reach the host or an attached device.
 
 ## Google Cloud configuration to verify manually
 

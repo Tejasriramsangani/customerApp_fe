@@ -17,8 +17,16 @@ export interface GoogleMap {
 }
 export interface GoogleOverlay {
   setMap(map: GoogleMap | null): void;
+  setOptions?(options: { fillOpacity?: number; radius?: number }): void;
+}
+export interface GoogleDomOverlay extends GoogleOverlay {
+  onAdd: () => void; draw: () => void; onRemove: () => void;
+  getPanes(): { overlayLayer: HTMLElement } | null;
+  getProjection(): { fromLatLngToDivPixel(point: LatLng): { x: number; y: number } | null };
 }
 export interface GoogleMaps {
+  LatLng: new (latitude: number, longitude: number) => LatLng;
+  OverlayView: new () => GoogleDomOverlay;
   Map: new (
     container: HTMLElement,
     options: {
@@ -37,6 +45,7 @@ export interface GoogleMaps {
     fillOpacity: number;
     strokeColor: string;
     strokeWeight: number;
+    strokeOpacity?: number;
     clickable: boolean;
   }) => GoogleOverlay;
   Polyline: new (options: {
@@ -45,6 +54,7 @@ export interface GoogleMaps {
     strokeColor: string;
     strokeWeight: number;
     strokeOpacity: number;
+    icons?: { icon: { path: string; strokeOpacity: number; strokeWeight?: number; scale: number }; offset: string; repeat: string }[];
     geodesic: boolean;
     clickable: boolean;
   }) => GoogleOverlay;

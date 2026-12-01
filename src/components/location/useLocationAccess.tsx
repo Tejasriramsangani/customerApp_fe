@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLocationLayerBack } from "./LocationReviewDialog";
 import { Button, DialogSurface } from "../ui";
 import {
   DevicePosition,
@@ -8,17 +9,27 @@ import {
   locateDevice,
   locationPermission,
   openLocationSettings,
+  onLocationResume,
 } from "../../lib/location-access";
 
+let grantedPermission = false;
+const permissionListeners = new Set<() => void>();
+const subscribePermission = (listener: () => void) => { permissionListeners.add(listener); return () => { permissionListeners.delete(listener); }; };
+function setPermissionGranted(granted: boolean) {
+  if (grantedPermission === granted) return;
+  grantedPermission = granted; permissionListeners.forEach(listener => listener());
+}
 export function useLocationAccess(
   onDetected?: (position: DevicePosition) => void,
 ) {
+  const permissionGranted = useSyncExternalStore(subscribePermission, () => grantedPermission, () => false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
   const [needsPermission, setNeedsPermission] = useState(false);
   const [guidance, setGuidance] = useState<false | "permission" | "services">(
     false,
   );
+  useLocationLayerBack(!!guidance, () => setGuidance(false));
   const returning = useRef(false);
   const busy = useRef(false);
   const mounted = useRef(true);
@@ -42,6 +53,9 @@ export function useLocationAccess(
     try {
       const result = await locateDevice();
       if (!mounted.current) return null;
+      const status = await locationPermission().catch(() => null);
+      if (!mounted.current) return null;
+      setPermissionGranted(status?.state === "granted");
       if (result.position) {
         if (result.position.accuracy > 100)
           setError(
@@ -75,23 +89,30 @@ export function useLocationAccess(
 
   useEffect(() => {
     const resume = async () => {
-      if (!returning.current || document.visibilityState === "hidden") return;
+      if (document.visibilityState === "hidden") return;
+      const fromSettings = returning.current;
       returning.current = false;
       try {
         const status = await locationPermission();
-        if (status.state === "granted" && status.servicesEnabled) {
+        if (mounted.current) setPermissionGranted(status.state === "granted");
+        if (fromSettings && status.state === "granted" && status.servicesEnabled) {
           setGuidance(false);
           await request();
         }
       } catch {
+        if (!mounted.current) return;
+        setPermissionGranted(false);
         setError(
           "Could not check location permission. You can still search manually.",
         );
       }
     };
+    void resume();
+    const removeNative = onLocationResume(resume);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("focus", resume);
     return () => {
+      void removeNative.then(remove => remove());
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("focus", resume);
     };
@@ -160,5 +181,5 @@ export function useLocationAccess(
       </DialogSurface>
     </div>
   );
-  return { request, locating, error, needsPermission, dialog };
+  return { request, locating, error, needsPermission, dialog, permissionGranted };
 }

@@ -1,0 +1,84 @@
+.screen { background: #fefefe; color: #303432; isolation: isolate; }
+.search { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 49px; padding: 12px 15px; margin-top: 0; border: 1px solid #dedfdd; border-radius: 13px; background: #fafafa; color: #606260; font-size: 14px; text-align: left; cursor: pointer; }
+.search svg { width: 20px; height: 20px; color: #1b5e3a; flex-shrink: 0; }
+.main { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px 16px; }
+.actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.singleAction { grid-template-columns: minmax(0, 1fr); }
+.preLogin .searchSection { padding: 12px 16px 0; }
+.preLogin .search {
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+.preLogin .main { padding: 12px 16px 16px; }
+.preLogin .action {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #f1f3f2;
+  color: #374151;
+  box-shadow: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.action { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 7px; min-height: 84px; padding: 12px; border: 1px solid #dedfdd; border-radius: 13px; background: #fff; text-align: left; color: #303432; font-weight: 650; font-size: 14px; line-height: 1.25; cursor: pointer; }
+.action:disabled { opacity: .65; cursor: wait; }
+.toggle { display: flex; align-items: center; width: 38px; height: 22px; padding: 2px; border-radius: 20px; background: #b6b8b6; }
+.toggle > span { width: 18px; height: 18px; border-radius: 50%; background: white; }
+.toggle svg { width: 18px; height: 18px; color: #fff; }
+.addIcon { width: 29px; height: 22px; border: 2px solid #ffc615; border-radius: 7px; display: grid; place-items: center; color: #edb000; }
+.addIcon svg { width: 18px; height: 18px; stroke-width: 2.5; }
+.saved { margin-top: 20px; }
+.savedTitle { margin-bottom: 12px; font-size: 12px; font-weight: 650; letter-spacing: .8px; color: #737a75; }
+.empty { text-align: center; padding-top: clamp(8px, 2dvh, 16px); }
+.illustration { width: 100%; max-width: 320px; height: auto; object-fit: contain; display: block; margin: 0 auto 14px; }
+.emptyCaption { font-size: 14px; font-weight: 400; color: #636762; line-height: 1.45; margin: 0; }
+.emptyHeading { max-width: 300px; margin: 10px auto 8px; color: #1b5e3a; font-size: 20px; font-weight: 650; letter-spacing: -.2px; line-height: 1.35; }
+.underline { width: 42%; max-width: 145px; height: 14px; margin: 0 auto; }
+.addressList { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.addressCard { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 42px 12px 12px; border: 1px solid #edf0ed; border-radius: 14px; background: #fff; text-align: left; cursor: pointer; box-shadow: none; transition: background-color 180ms ease, border-color 180ms ease; }
+.addressIcon { width: 20px; height: 20px; margin-top: 0; flex-shrink: 0; color: #1b5e3a; }
+.addressContent { flex: 1; min-width: 0; }
+.addressLabel { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #111827; font-size: 14px; font-weight: 600; line-height: 1.45; }
+.addressDetails { display: block; margin-top: 5px; color: #606762; font-size: 13px; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
+.selectedBadge { display: inline-block; padding: 3px 7px; border-radius: 6px; background: #FFC615; color: #202B24; font-size: 10px; font-weight: 700; line-height: 1.2; text-transform: uppercase; }
+@media (hover: hover) { .addressCard:hover { background: #fff; border-color: #b8d8c3; } }
+.addressCard[aria-pressed="true"] { background: #fff; border-color: #edf0ed; }
+.addressCard:active { background: #fff; border-color: #1b5e3a; }
+.addressCard:focus-visible { outline: 3px solid #1b5e3a; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .addressCard { transition: none; } }
+.search:focus-visible, .action:focus-visible { outline: 3px solid #1b5e3a; outline-offset: 3px; }
+@media (max-height: 700px) {
+  .main { padding-top: 16px; }
+  .empty { padding-top: 0; }
+  .illustration { max-width: 290px; margin-bottom: 10px; }
+}
+
+.warning { margin-top: 14px; padding: 10px 12px; border-radius: 11px; background: #fffbeb; color: #854d0e; font-size: 12px; line-height: 1.45; }
+
+.searchSection { flex-shrink: 0; padding: 16px 20px 0; }
+
+.gpsIcon { width: 22px; height: 22px; color: #1b5e3a; }
+.addressDetails { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.addressRow { position: relative; }
+.menuTrigger { position: absolute; top: 5px; right: 2px; width: 40px; height: 44px; display: grid; place-items: center; color: #374151; border-radius: 10px; cursor: pointer; }
+.menuTrigger svg { width: 19px; height: 19px; }
+.menuDismiss { position: fixed; inset: 0; z-index: 90; cursor: default; }
+.addressMenu { position: fixed; z-index: 91; width: min(150px, 75vw); border: 1px solid #e5e7eb; border-radius: 13px; background: white; box-shadow: 0 8px 24px #0002; overflow: hidden; }
+.addressMenu button { display: block; width: 100%; text-align: left; padding: 12px 16px; font-size: 14px; cursor: pointer; }
+.addressMenu button:hover, .addressMenu button:focus-visible { background: #f2f8f4; }
+
+.iconContainer { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #f3f5f4; flex-shrink: 0; }
+
+.menuPortal { position: fixed; inset: 0; z-index: 10000; }
+.managementPortal { position: fixed; inset: 0; z-index: 10001; }
+/* Booking selection is distinct from default/primary address metadata. */
+.addressCard[aria-pressed="true"],.addressCard[aria-pressed="true"]:hover{background:#FFF9E8;border-color:transparent}
+.addressCard[aria-pressed="true"] .iconContainer{background:#FFF0B8}
+.addressCard[aria-pressed="true"] .addressIcon{color:#202B24}

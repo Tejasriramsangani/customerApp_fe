@@ -1,0 +1,126 @@
+{
+  "browserChecks": 48,
+  "nativeBoundaryChecks": 17,
+  "native": [
+    {
+      "name": "native-login-gesture",
+      "nativeTop": 63,
+      "nativeBottom": 2337,
+      "webview": "[0,63][1080,2337]",
+      "pass": true
+    },
+    {
+      "name": "native-login-keyboard",
+      "nativeTop": 63,
+      "nativeBottom": 1517,
+      "webview": "[0,63][1080,1517]",
+      "pass": true
+    },
+    {
+      "name": "native-otp-keyboard",
+      "nativeTop": 63,
+      "nativeBottom": 1517,
+      "webview": "[0,63][1080,1517]",
+      "pass": true
+    },
+    {
+      "name": "native-otp-gesture",
+      "nativeTop": 63,
+      "nativeBottom": 2337,
+      "webview": "[0,63][1080,2337]",
+      "pass": true
+    },
+    {
+      "name": "native-home-gesture",
+      "nativeTop": 63,
+      "nativeBottom": 2337,
+      "webview": "[0,63][1080,2337]",
+      "pass": true
+    },
+    {
+      "name": "native-location-sheet",
+      "nativeTop": 63,
+      "nativeBottom": 2337,
+      "webview": "[0,63][1080,2337]",
+      "pass": true
+    },
+    {
+      "name": "native-scrap-rates",
+      "nativeTop": 63,
+      "nativeBottom": 2337,
+      "webview": "[0,63][1080,2337]",
+      "pass": true
+    },
+    {
+      "name": "native-my-pickups",
+      "nativeTop": 63,
+      "nativeBottom": 2337,
+      "webview": "[0,63][1080,2337]",
+      "pass": true
+    },
+    {
+      "name": "native-profile",
+      "nativeTop": 63,
+      "nativeBottom": 2337,
+      "webview": "[0,63][1080,2337]",
+      "pass": true
+    },
+    {
+      "name": "native-request-a-pickup",
+      "nativeTop": 63,
+      "nativeBottom": 2337,
+      "webview": "[0,63][1080,2337]",
+      "pass": true
+    },
+    {
+      "name": "native-home-three-button",
+      "nativeTop": 63,
+      "nativeBottom": 2274,
+      "webview": "[0,63][1080,2274]",
+      "pass": true
+    },
+    {
+      "name": "native-request-three-button",
+      "nativeTop": 63,
+      "nativeBottom": 2274,
+      "webview": "[0,63][1080,2274]",
+      "pass": true
+    },
+    {
+      "name": "native-address-bottom-sheet-three-button",
+      "nativeTop": 63,
+      "nativeBottom": 2274,
+      "webview": "[0,63][1080,2274]",
+      "pass": true
+    },
+    {
+      "name": "native-home-gesture-restored",
+      "nativeTop": 63,
+      "nativeBottom": 2337,
+      "webview": "[0,63][1080,2337]",
+      "pass": true
+    },
+    {
+      "name": "native-tall-cutout",
+      "nativeTop": 63,
+      "nativeBottom": 2337,
+      "webview": "[0,126][1080,2337]",
+      "pass": true
+    },
+    {
+      "name": "native-tablet",
+      "nativeTop": 36,
+      "nativeBottom": 2512,
+      "webview": "[0,36][1600,2512]",
+      "pass": true
+    },
+    {
+      "name": "native-short-phone",
+      "nativeTop": 48,
+      "nativeBottom": 1232,
+      "webview": "[0,48][720,1232]",
+      "pass": true
+    }
+  ],
+  "cutoutOverlayContained": true
+}

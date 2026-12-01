@@ -1,0 +1,1 @@
+const fs=require('fs');const p='src/components/booking/RequestPickupScreen.tsx';let s=fs.readFileSync(p,'utf8');s=s.replace(/\.join\('[^']*'\)/g, m=> m.includes('join(\', \')')||m.includes("join(', ')")?m:".join(' \\u00b7 ')");fs.writeFileSync(p,s);

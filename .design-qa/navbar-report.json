@@ -1,0 +1,121 @@
+[
+  {
+    "width": 320,
+    "long": false,
+    "noOverflow": true,
+    "arrowVisible": true,
+    "secondLine": true,
+    "aligned": true,
+    "touchTarget": true,
+    "font": "Manrope, sans-serif",
+    "background": "rgba(0, 0, 0, 0)"
+  },
+  {
+    "width": 320,
+    "long": true,
+    "noOverflow": true,
+    "arrowVisible": true,
+    "secondLine": true,
+    "aligned": true,
+    "touchTarget": true,
+    "font": "Manrope, sans-serif",
+    "background": "rgba(0, 0, 0, 0)"
+  },
+  {
+    "width": 360,
+    "long": false,
+    "noOverflow": true,
+    "arrowVisible": true,
+    "secondLine": true,
+    "aligned": true,
+    "touchTarget": true,
+    "font": "Manrope, sans-serif",
+    "background": "rgba(0, 0, 0, 0)"
+  },
+  {
+    "width": 360,
+    "long": true,
+    "noOverflow": true,
+    "arrowVisible": true,
+    "secondLine": true,
+    "aligned": true,
+    "touchTarget": true,
+    "font": "Manrope, sans-serif",
+    "background": "rgba(0, 0, 0, 0)"
+  },
+  {
+    "width": 375,
+    "long": false,
+    "noOverflow": true,
+    "arrowVisible": true,
+    "secondLine": true,
+    "aligned": true,
+    "touchTarget": true,
+    "font": "Manrope, sans-serif",
+    "background": "rgba(0, 0, 0, 0)"
+  },
+  {
+    "width": 375,
+    "long": true,
+    "noOverflow": true,
+    "arrowVisible": true,
+    "secondLine": true,
+    "aligned": true,
+    "touchTarget": true,
+    "font": "Manrope, sans-serif",
+    "background": "rgba(0, 0, 0, 0)"
+  },
+  {
+    "width": 390,
+    "long": false,
+    "noOverflow": true,
+    "arrowVisible": true,
+    "secondLine": true,
+    "aligned": true,
+    "touchTarget": true,
+    "font": "Manrope, sans-serif",
+    "background": "rgba(0, 0, 0, 0)"
+  },
+  {
+    "width": 390,
+    "long": true,
+    "noOverflow": true,
+    "arrowVisible": true,
+    "secondLine": true,
+    "aligned": true,
+    "touchTarget": true,
+    "font": "Manrope, sans-serif",
+    "background": "rgba(0, 0, 0, 0)"
+  },
+  {
+    "width": 430,
+    "long": false,
+    "noOverflow": true,
+    "arrowVisible": true,
+    "secondLine": true,
+    "aligned": true,
+    "touchTarget": true,
+    "font": "Manrope, sans-serif",
+    "background": "rgba(0, 0, 0, 0)"
+  },
+  {
+    "width": 430,
+    "long": true,
+    "noOverflow": true,
+    "arrowVisible": true,
+    "secondLine": true,
+    "aligned": true,
+    "touchTarget": true,
+    "font": "Manrope, sans-serif",
+    "background": "rgba(0, 0, 0, 0)"
+  },
+  {
+    "locationTapOpensSelection": true
+  },
+  {
+    "scrolledBackground": "oklab(0.999994 0.0000455678 0.0000200868 / 0.95)"
+  },
+  {
+    "restoredBackground": "rgba(0, 0, 0, 0)"
+  }
+]

@@ -3,7 +3,7 @@
  * post-android-setup.js
  *
  * Run this after `cap add android` to patch the Android project for:
- *  1. HTTP cleartext traffic to the backend IP (52.64.91.185)
+ *  1. HTTPS-only production networking (debug builds allow loopback for ADB reverse)
  *  2. Disabling auto-backup to prevent token leaks
  *  3. Necessary permissions for GPS and notifications
  *
@@ -17,11 +17,17 @@ const MANIFEST    = path.join(ANDROID_DIR, 'app', 'src', 'main', 'AndroidManifes
 const XML_RES_DIR = path.join(ANDROID_DIR, 'app', 'src', 'main', 'res', 'xml');
 const NET_CFG     = path.join(XML_RES_DIR, 'network_security_config.xml');
 const NET_CFG_SRC = path.join(__dirname, 'network_security_config.xml');
+const DEBUG_XML_RES_DIR = path.join(ANDROID_DIR, 'app', 'src', 'debug', 'res', 'xml');
+const DEBUG_NET_CFG = path.join(DEBUG_XML_RES_DIR, 'network_security_config.xml');
+const DEBUG_NET_CFG_SRC = path.join(__dirname, 'network_security_config.debug.xml');
 
 // ─── 1. Copy network security config ───────────────────────────────────────
 if (!fs.existsSync(XML_RES_DIR)) fs.mkdirSync(XML_RES_DIR, { recursive: true });
 fs.copyFileSync(NET_CFG_SRC, NET_CFG);
 console.log('✅  Copied network_security_config.xml');
+if (!fs.existsSync(DEBUG_XML_RES_DIR)) fs.mkdirSync(DEBUG_XML_RES_DIR, { recursive: true });
+fs.copyFileSync(DEBUG_NET_CFG_SRC, DEBUG_NET_CFG);
+console.log('✅  Copied debug-only loopback network security config');
 
 // ─── 2. Patch AndroidManifest.xml ──────────────────────────────────────────
 if (!fs.existsSync(MANIFEST)) {
@@ -34,13 +40,15 @@ let manifest = fs.readFileSync(MANIFEST, 'utf-8');
 // Ensure allowBackup="false"
 manifest = manifest.replace(/android:allowBackup="true"/g, 'android:allowBackup="false"');
 
-// Add usesCleartextTraffic + networkSecurityConfig to <application> tag
+// Production manifests stay HTTPS-only. Debug ADB reverse access is constrained
+// to localhost by the debug source-set network security config.
+if (/android:usesCleartextTraffic="[^"]*"/.test(manifest)) {
+  manifest = manifest.replace(/android:usesCleartextTraffic="[^"]*"/, 'android:usesCleartextTraffic="false"');
+} else {
+  manifest = manifest.replace(/(<application\b[^>]*?)>/, '$1\n        android:usesCleartextTraffic="false">');
+}
 if (!manifest.includes('networkSecurityConfig')) {
-  manifest = manifest.replace(
-    /(<application\b[^>]*?)>/,
-    '$1\n        android:usesCleartextTraffic="true"\n        android:networkSecurityConfig="@xml/network_security_config">',
-  );
-  console.log('✅  Patched AndroidManifest.xml — cleartext + network security config');
+  manifest = manifest.replace(/(<application\b[^>]*?)>/, '$1\n        android:networkSecurityConfig="@xml/network_security_config">');
 }
 
 // Add required permissions if missing

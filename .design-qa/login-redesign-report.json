@@ -1,0 +1,44 @@
+{
+  "checks": [
+    {
+      "name": "390x844: exact logo and vehicle artwork load",
+      "pass": true
+    },
+    {
+      "name": "390x844: no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "390x844: login controls remain internally reachable",
+      "pass": true
+    },
+    {
+      "name": "360x640: exact logo and vehicle artwork load",
+      "pass": true
+    },
+    {
+      "name": "360x640: no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "360x640: login controls remain internally reachable",
+      "pass": true
+    },
+    {
+      "name": "768x1024: exact logo and vehicle artwork load",
+      "pass": true
+    },
+    {
+      "name": "768x1024: no horizontal overflow",
+      "pass": true
+    },
+    {
+      "name": "768x1024: login controls remain internally reachable",
+      "pass": true
+    },
+    {
+      "name": "existing Continue action still opens OTP screen",
+      "pass": true
+    }
+  ]
+}

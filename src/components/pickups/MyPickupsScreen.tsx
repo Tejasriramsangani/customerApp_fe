@@ -1,140 +1,170 @@
 "use client";
 
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { io, type Socket } from 'socket.io-client';
+import { Package } from 'lucide-react';
 import { Button } from '../ui';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { PickupCard, PickupItemData } from './PickupCard';
+import { PickupCard, type PickupItemData } from './PickupCard';
 import { EmptyCancelledState } from './EmptyCancelledState';
-import { InvoiceModal } from './InvoiceModal';
-import { apiClient } from '../../lib/api-client';
-import { RefreshCw, Plus, Package } from 'lucide-react';
+import { apiClient, getSocketBaseUrl } from '../../lib/api-client';
 
-export type PickupTab = 'scheduled' | 'completed' | 'cancelled';
+export type PickupTab = 'active' | 'completed' | 'cancelled';
 
 interface MyPickupsScreenProps {
   onOpenPickupDetails: (pickup: PickupItemData) => void;
   onRequestNewPickup: () => void;
 }
 
+const ACTIVE_STATUSES = new Set([
+  'REQUESTED',
+  'SCHEDULED',
+  'ASSIGNED',
+  'ON_THE_WAY',
+  'ARRIVED',
+  'VERIFIED',
+  'IN_PROGRESS',
+  'MEASURED',
+  'SUMMARY_READY',
+  'CUSTOMER_CONFIRMED',
+  'PAYMENT_PENDING',
+]);
+
+const COMPLETED_STATUSES = new Set(['COMPLETED', 'SETTLED', 'OTP_VERIFIED', 'INVOICED']);
+const CANCELLED_STATUSES = new Set(['CANCELLED', 'FAILED']);
+
 export const MyPickupsScreen: React.FC<MyPickupsScreenProps> = ({
   onOpenPickupDetails,
   onRequestNewPickup,
 }) => {
-  const [activeTab, setActiveTab] = useState<PickupTab>('scheduled');
+  const [activeTab, setActiveTab] = useState<PickupTab>('active');
   const [livePickups, setLivePickups] = useState<PickupItemData[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [selectedInvoicePickup, setSelectedInvoicePickup] = useState<PickupItemData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const fetchSeqRef = useRef(0);
 
-  // Fetch real pickups from backend API
-  const fetchPickups = useCallback(async () => {
-    setIsLoading(true);
+  const fetchPickups = useCallback(async (silent = false) => {
+    const seq = ++fetchSeqRef.current;
+    if (!silent) setIsLoading(true);
     try {
-      const res = await apiClient.get<any[]>('/customer/pickups');
+      const res = await apiClient.get<PickupItemData[]>('/customer/pickups');
+      if (seq !== fetchSeqRef.current) return;
       if (res.success && Array.isArray(res.data)) {
-        const mapped: PickupItemData[] = res.data.map((item: any) => ({
+        const mapped: PickupItemData[] = res.data.map((item) => ({
+          ...item,
           id: item._id || item.id,
           pickupCode: item.pickupCode || '—',
           status: item.status || 'REQUESTED',
           scheduledDate: item.scheduledDate || '',
-          timeSlotSnapshot: item.timeSlotSnapshot,
-          addressSnapshot: item.addressSnapshot,
-          assignment: item.assignment,
-          totals: item.totals,
         }));
         setLivePickups(mapped);
-      } else {
-        setLivePickups([]);
       }
     } catch {
-      setLivePickups([]);
+      // Preserve existing state on transient error
     } finally {
-      setIsLoading(false);
+      if (seq === fetchSeqRef.current) setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchPickups();
+    queueMicrotask(() => void fetchPickups(true));
   }, [fetchPickups]);
 
-  // Real database dynamic lists
-  const scheduledList = useMemo(() => {
-    return livePickups.filter((p) =>
-      ['REQUESTED', 'SCHEDULED', 'ASSIGNED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS', 'MEASURED', 'SUMMARY_READY', 'CUSTOMER_CONFIRMED', 'VERIFIED'].includes(p.status)
-    );
-  }, [livePickups]);
+  // Real-time Socket.IO + foreground/network sync + fallback polling when disconnected
+  useEffect(() => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('aslikaata_customer_access_token') : null;
+    const socket: Socket = io(getSocketBaseUrl(), {
+      auth: { token: token ? `Bearer ${token}` : '' },
+      transports: ['websocket', 'polling'],
+      autoConnect: true,
+    });
 
-  const completedList = useMemo(() => {
-    return livePickups.filter((p) => ['COMPLETED', 'SETTLED'].includes(p.status));
-  }, [livePickups]);
+    let connected = false;
+    const onSync = () => void fetchPickups(true);
 
-  const cancelledList = useMemo(() => {
-    return livePickups.filter((p) => p.status === 'CANCELLED');
-  }, [livePickups]);
+    socket.on('connect', () => {
+      connected = true;
+      onSync();
+    });
+    socket.on('disconnect', () => {
+      connected = false;
+    });
+    socket.on('pickup.status_changed', onSync);
+    socket.on('pickup.assigned', onSync);
+    socket.on('pickup.completed', onSync);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') onSync();
+    };
+    const onOnline = () => onSync();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
+
+    const fallbackTimer = window.setInterval(() => {
+      if (!connected && document.visibilityState === 'visible') onSync();
+    }, 15_000);
+
+    return () => {
+      window.clearInterval(fallbackTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
+      socket.disconnect();
+    };
+  }, [fetchPickups]);
+
+  const activeList = useMemo(() => livePickups.filter((p) => ACTIVE_STATUSES.has(p.status)), [livePickups]);
+  const completedList = useMemo(() => livePickups.filter((p) => COMPLETED_STATUSES.has(p.status)), [livePickups]);
+  const cancelledList = useMemo(() => livePickups.filter((p) => CANCELLED_STATUSES.has(p.status)), [livePickups]);
+
+  const currentList = activeTab === 'active' ? activeList : activeTab === 'completed' ? completedList : cancelledList;
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between px-1">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">My Pickups</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Track active scrap bookings and view invoice receipts
-          </p>
+    <div className="min-h-screen bg-[#F6F8F6] pb-24">
+      {/* Dedicated Centered Header (No location selector, notification icon, or refresh button) */}
+      <header className="sticky top-0 z-20 bg-[#FEFEFE] border-b border-[#DCE7DF] pt-safe">
+        <div className="h-13 flex items-center justify-center px-4">
+          <h1 className="text-lg font-extrabold text-[#202B24] tracking-tight text-center">My Pickups</h1>
+        </div>
+      </header>
+
+      <div className="p-3.5 space-y-3.5">
+        {/* Compact Segmented Status Filter Tabs */}
+        <div className="flex items-center p-1 bg-[#EAF4EC] rounded-2xl border border-[#DCE7DF]" role="tablist" aria-label="Pickup status filter">
+          {(
+            [
+              ['active', 'Active', activeList.length],
+              ['completed', 'Completed', completedList.length],
+              ['cancelled', 'Cancelled', cancelledList.length],
+            ] as Array<[PickupTab, string, number]>
+          ).map(([id, label, count]) => {
+            const selected = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActiveTab(id)}
+                className={`flex-1 py-2 px-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+                  selected
+                    ? 'bg-[#1B5E3A] text-[#FEFEFE] shadow-2xs'
+                    : 'text-[#5B7062] hover:text-[#202B24]'
+                }`}
+              >
+                {label}
+                <span aria-label={`${count} pickups`}> ({count})</span>
+              </button>
+            );
+          })}
         </div>
 
-        <Button aria-label="Refresh pickups"
-          onClick={fetchPickups}
-          disabled={isLoading}
-          className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
-          title="Refresh pickups"
-        >
-          <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-emerald-800' : ''}`} />
-        </Button>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex items-center p-1 bg-slate-100/90 rounded-2xl">
-        <Button
-          onClick={() => setActiveTab('scheduled')}
-          className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-            activeTab === 'scheduled'
-              ? 'bg-white text-emerald-900 shadow-xs'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          Scheduled {scheduledList.length > 0 && `(${scheduledList.length})`}
-        </Button>
-        <Button
-          onClick={() => setActiveTab('completed')}
-          className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-            activeTab === 'completed'
-              ? 'bg-white text-emerald-900 shadow-xs'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          Completed {completedList.length > 0 && `(${completedList.length})`}
-        </Button>
-        <Button
-          onClick={() => setActiveTab('cancelled')}
-          className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-            activeTab === 'cancelled'
-              ? 'bg-white text-emerald-900 shadow-xs'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          Cancelled
-        </Button>
-      </div>
-
-      {/* Tab Contents */}
-      {isLoading ? (
-        <div className="py-16 text-center text-slate-400">
-          <div className="w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs font-medium">Loading your bookings...</p>
-        </div>
-      ) : activeTab === 'scheduled' ? (
-        scheduledList.length > 0 ? (
+        {/* List Content */}
+        {isLoading ? (
+          <div className="py-14 text-center text-[#74847A]">
+            <div className="w-5 h-5 border-2 border-[#1B5E3A] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+            <p className="text-xs font-medium">Loading your pickups…</p>
+          </div>
+        ) : currentList.length > 0 ? (
           <div className="space-y-3">
-            {scheduledList.map((pickup) => (
+            {currentList.map((pickup) => (
               <PickupCard
                 key={pickup.id}
                 pickup={pickup}
@@ -142,70 +172,35 @@ export const MyPickupsScreen: React.FC<MyPickupsScreenProps> = ({
               />
             ))}
           </div>
+        ) : activeTab === 'cancelled' ? (
+          <EmptyCancelledState />
         ) : (
-          <div className="py-14 text-center px-4 bg-white rounded-3xl border border-slate-100 shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-800 flex items-center justify-center mx-auto mb-3">
-              <Package className="w-6 h-6 stroke-[1.8]" />
+          <div className="py-14 text-center space-y-3 bg-[#FEFEFE] rounded-2xl border border-[#DCE7DF] p-6">
+            <div className="w-12 h-12 rounded-full bg-[#EAF4EC] text-[#1B5E3A] flex items-center justify-center mx-auto">
+              <Package className="w-6 h-6" />
             </div>
-            <h4 className="text-base font-bold text-slate-800 mb-1">No Active Pickups</h4>
-            <p className="text-xs text-slate-500 max-w-xs mx-auto mb-4">
-              You don't have any pending scrap collections scheduled right now.
-            </p>
-            <Button aria-label="Add"
-              onClick={onRequestNewPickup}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand text-white text-xs font-bold shadow-md hover:bg-[var(--brand-dark)] transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Schedule Scrap Pickup</span>
-            </Button>
-          </div>
-        )
-      ) : activeTab === 'completed' ? (
-        completedList.length > 0 ? (
-          <div className="space-y-3">
-            {completedList.map((pickup) => (
-              <PickupCard
-                key={pickup.id}
-                pickup={pickup}
-                onClick={() => onOpenPickupDetails(pickup)}
-                onInvoice={() => setSelectedInvoicePickup(pickup)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="py-14 text-center px-4 bg-white rounded-3xl border border-slate-100 shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-slate-50 text-slate-400 flex items-center justify-center mx-auto mb-3">
-              <Package className="w-6 h-6 stroke-[1.8]" />
+            <div>
+              <p className="text-sm font-bold text-[#202B24]">
+                {activeTab === 'active' ? 'No active pickups' : 'No completed pickups yet'}
+              </p>
+              <p className="text-xs text-[#5B7062] mt-1">
+                {activeTab === 'active'
+                  ? 'Book a doorstep scrap pickup in under a minute.'
+                  : 'Your completed pickups and receipts will appear here.'}
+              </p>
             </div>
-            <h4 className="text-base font-bold text-slate-800 mb-1">No Completed Orders Yet</h4>
-            <p className="text-xs text-slate-500 max-w-xs mx-auto">
-              Once scrap is weighed and paid at your doorstep, digital receipts will appear here.
-            </p>
+            {activeTab === 'active' && (
+              <Button
+                onClick={onRequestNewPickup}
+                className="px-5 py-2.5 rounded-xl bg-[#1B5E3A] text-white text-xs font-bold cursor-pointer"
+              >
+                Request Pickup
+              </Button>
+            )}
           </div>
-        )
-      ) : cancelledList.length > 0 ? (
-        <div className="space-y-3">
-          {cancelledList.map((pickup) => (
-            <PickupCard
-              key={pickup.id}
-              pickup={pickup}
-              onClick={() => onOpenPickupDetails(pickup)}
-            />
-          ))}
-        </div>
-      ) : (
-        <EmptyCancelledState />
-      )}
+        )}
+      </div>
 
-      {/* Invoice Modal */}
-      {selectedInvoicePickup && (
-        <InvoiceModal
-          isOpen={Boolean(selectedInvoicePickup)}
-          pickupId={selectedInvoicePickup._id || selectedInvoicePickup.id || ''}
-          pickupCode={selectedInvoicePickup.pickupCode}
-          onClose={() => setSelectedInvoicePickup(null)}
-        />
-      )}
     </div>
   );
 };

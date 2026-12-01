@@ -1,544 +1,125 @@
 "use client";
 
-import { Button, DialogSurface } from '../ui';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from "react";
 import {
-  MapPin,
-  CreditCard,
-  Bell,
-  HelpCircle,
-  Info,
-  Globe,
-  LogOut,
-  ChevronRight,
-  Edit2,
-  ShieldCheck,
-  Plus,
-  Trash2,
-  X,
-  Check,
-  Phone,
-  MessageCircle,
-  ExternalLink,
-} from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
-import { useLocation } from '../../context/LocationContext';
-import { apiClient } from '../../lib/api-client';
-import { AddAddressForm } from './AddAddressForm';
+  ArrowLeft, Bell, Check, ChevronRight, CreditCard, Edit3, Globe2,
+  HelpCircle, Info, LogOut, MapPin, Plus, Trash2, UserRound, X,
+} from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import { useLocation } from "../../context/LocationContext";
+import { apiClient, getApiErrorMessage } from "../../lib/api-client";
 import {
-  MAX_SAVED_ADDRESSES,
-  SavedAddress,
-  addressIdOf,
-  addressLine,
-  addressTitle,
-  fetchSavedAddresses,
-  nextAddressLabel,
-} from '../../lib/address-helpers';
+  MAX_SAVED_ADDRESSES, SavedAddress, addressIdOf, addressSummary,
+  addressTitle, addressToLocation, nextAddressLabel,
+} from "../../lib/address-helpers";
+import { useSavedAddresses } from "../location/useSavedAddresses";
+import { AddAddressForm } from "./AddAddressForm";
+import { PaymentMethodsPanel, PaymentPreference } from "./PaymentMethodsPanel";
+import styles from "./ProfileScreen.module.css";
 
-interface ProfileScreenProps {
-  onEditName: () => void;
-  onLogout: () => void;
+type Page = "root" | "addresses" | "address-form" | "edit" | "notifications" | "language" | "help" | "about";
+type Sheet = "payment" | "logout" | "delete" | null;
+
+interface Props { onLogout: () => void }
+
+function Header({ title, onBack }: { title: string; onBack?: () => void }) {
+  return <header className={styles.header}>
+    {onBack ? <button type="button" className={styles.back} onClick={onBack} aria-label="Go back"><ArrowLeft /></button> : <span className={styles.headerSpacer} />}
+    <h1>{title}</h1><span className={styles.headerSpacer} />
+  </header>;
 }
 
-export const ProfileScreen: React.FC<ProfileScreenProps> = ({
-  onEditName,
-  onLogout,
-}) => {
+function Row({ icon: Icon, title, subtitle, onClick }: { icon: React.ElementType; title: string; subtitle?: string; onClick: () => void }) {
+  return <button type="button" className={styles.row} onClick={onClick}>
+    <span className={styles.rowIcon}><Icon /></span><span className={styles.rowCopy}><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</span><ChevronRight className={styles.chevron} />
+  </button>;
+}
+
+function SheetView({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return <div className={styles.scrim} role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <section className={styles.sheet} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={styles.sheetHandle} /><div className={styles.sheetTitle}><h2>{title}</h2><button type="button" onClick={onClose} aria-label="Close"><X /></button></div>{children}
+    </section>
+  </div>;
+}
+
+export const ProfileScreen: React.FC<Props> = ({ onLogout }) => {
   const { user, updateUser } = useAuth();
-  const { location } = useLocation();
+  const { location, setLocation } = useLocation();
+  const { addresses, refresh } = useSavedAddresses();
+  const [page, setPage] = useState<Page>("root");
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [editingAddress, setEditingAddress] = useState<SavedAddress | null>(null);
+  const [deleteAddress, setDeleteAddress] = useState<SavedAddress | null>(null);
+  const [name, setName] = useState(user?.fullName || "");
+  const [email, setEmail] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [payment, setPayment] = useState<PaymentPreference | null>(null);
 
-  // Sub-modal states
-  const [activeModal, setActiveModal] = useState<
-    'addresses' | 'payment' | 'notifications' | 'help' | 'about' | 'language' | null
-  >(null);
-
-  // Addresses state
-  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
-  const [isAddingAddress, setIsAddingAddress] = useState(false);
-
-  // Payment preference
-  const [paymentPref, setPaymentPref] = useState<'CASH' | 'UPI'>('CASH');
-
-  // Notifications toggles
-  const [pushEnabled, setPushEnabled] = useState(true);
-  const [smsEnabled, setSmsEnabled] = useState(true);
-
-  // Language
-  const [language, setLanguage] = useState<'en' | 'te'>('en');
-
-  // Load addresses from backend
   useEffect(() => {
-    const fetchAddresses = async () => {
-      try {
-        const [profileRes, addressRes] = await Promise.all([
-          apiClient.getProfile<any>(),
-          apiClient.get<SavedAddress[]>('/customer/addresses'),
-        ]);
-        if (profileRes.success) updateUser({ fullName: profileRes.data?.fullName });
-        if (addressRes.success && Array.isArray(addressRes.data)) setAddresses(addressRes.data);
-      } catch {}
-    };
-    fetchAddresses();
+    void apiClient.get<{ fullName?: string; email?: string }>('/customer/profile').then(result => {
+      if (!result.success || !result.data) return;
+      const fullName = result.data.fullName || user?.fullName || "";
+      setName(fullName); setEmail(result.data.email || ""); updateUser({ fullName });
+    });
+    void apiClient.get<PaymentPreference>('/customer/payment-preference').then(result => result.success && result.data && setPayment(result.data));
+    // Hydrate once; the context updater is intentionally not a stable callback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Reload from the server: primary flags and labels are decided there (a new address may become primary,
-  // deleting the primary promotes another).
-  const reloadAddresses = async () => setAddresses(await fetchSavedAddresses());
+  const primary = useMemo(() => addresses.find(a => a.isDefault) || addresses[0], [addresses]);
+  const displayName = user?.fullName || name || "ASLI KAATA Customer";
+  const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "AK";
+  const mobile = user?.mobile ? `+91 ${user.mobile.replace(/^\+?91/, '')}` : "Mobile number unavailable";
+  const addressText = primary ? addressSummary(primary) : location.formattedAddress || [location.areaName, location.city].filter(Boolean).join(', ') || "Add a pickup address";
 
-  const handleAddressSaved = async () => {
-    setIsAddingAddress(false);
-    await reloadAddresses();
+  const saveProfile = async () => {
+    if (name.trim().length < 2) { setError("Enter your full name."); return; }
+    setSaving(true); setError("");
+    const result = await apiClient.put<{ fullName?: string; email?: string }>('/customer/profile', { fullName: name.trim(), email: email.trim() || undefined });
+    setSaving(false);
+    if (!result.success) { setError(getApiErrorMessage(result.error, "Could not update your profile.")); return; }
+    updateUser({ fullName: result.data?.fullName || name.trim() }); setPage("root");
   };
 
-  const makePrimary = async (addr: SavedAddress) => {
-    try {
-      await apiClient.put(`/customer/addresses/${addressIdOf(addr)}/primary`);
-    } catch {}
-    await reloadAddresses();
+  const makePrimary = async (address: SavedAddress) => {
+    const result = await apiClient.put(`/customer/addresses/${addressIdOf(address)}/primary`);
+    if (result.success) { setLocation(addressToLocation(address)); await refresh(); }
+  };
+  const removeAddress = async () => {
+    if (!deleteAddress) return;
+    const result = await apiClient.delete(`/customer/addresses/${addressIdOf(deleteAddress)}`);
+    if (result.success) await refresh();
+    setDeleteAddress(null); setSheet(null);
   };
 
-  const handleDeleteAddress = async (id?: string) => {
-    if (!id) return;
-    try {
-      const res = await apiClient.delete(`/customer/addresses/${id}`);
-      if (res.success) await reloadAddresses();
-    } catch {}
-  };
+  if (page === "address-form") return <div className={styles.screen}><Header title={editingAddress ? "Edit address" : "Add address"} onBack={() => setPage("addresses")} /><div className={styles.formPage}><AddAddressForm initialAddress={editingAddress} defaultLabel={nextAddressLabel(addresses)} onCancel={() => setPage("addresses")} onSaved={async address => { await refresh(); if (address.isDefault) setLocation(addressToLocation(address)); setPage("addresses"); }} /></div></div>;
 
-  const userName = user?.fullName || '—';
-  const userInitial = userName === '—' ? '?' : userName.charAt(0).toUpperCase();
-  const userMobile = user?.mobile ? `+91 ${user.mobile}` : '—';
+  if (page === "addresses") return <div className={styles.screen}><Header title="My Addresses" onBack={() => setPage("root")} /><div className={styles.pageBody}>
+    <p className={styles.intro}>Choose the address used for new pickup requests.</p>
+    <div className={styles.addressList}>{addresses.map(address => <article className={styles.addressCard} key={addressIdOf(address)}>
+      <div className={styles.addressTop}><span className={styles.addressIcon}><MapPin /></span><div><div className={styles.addressName}>{addressTitle(address)} {address.isDefault && <span>Primary</span>}</div><p>{addressSummary(address)}</p>{address.landmark && <small>Landmark: {address.landmark}</small>}</div></div>
+      <div className={styles.addressActions}>{!address.isDefault && <button type="button" onClick={() => void makePrimary(address)}><Check /> Make primary</button>}<button type="button" onClick={() => { setEditingAddress(address); setPage("address-form"); }}><Edit3 /> Edit</button>{addresses.length > 1 && <button type="button" className={styles.dangerText} onClick={() => { setDeleteAddress(address); setSheet("delete"); }}><Trash2 /> Delete</button>}</div>
+    </article>)}</div>
+    {addresses.length < MAX_SAVED_ADDRESSES && <button className={styles.primaryButton} type="button" onClick={() => { setEditingAddress(null); setPage("address-form"); }}><Plus /> Add new address</button>}
+  </div>{sheet === "delete" && <SheetView title="Delete address?" onClose={() => setSheet(null)}><p className={styles.sheetCopy}>This removes only the saved address. Existing pickups are unchanged.</p><div className={styles.sheetButtons}><button onClick={() => setSheet(null)}>Keep address</button><button className={styles.dangerButton} onClick={() => void removeAddress()}>Delete</button></div></SheetView>}</div>;
 
-  return (
-    <div className="w-full flex flex-col space-y-4 animate-in fade-in">
-      {/* 1. Profile Header Card (Screen 10) */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
-        <div className="flex items-center gap-4">
-          <div className="relative">
-            <div className="w-16 h-16 rounded-full bg-linear-to-br from-brand to-brand text-white flex items-center justify-center font-bold text-2xl shadow-md border-2 border-emerald-100">
-              {userInitial}
-            </div>
-            <Button aria-label="Edit Profile"
-              onClick={onEditName}
-              className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white border border-slate-200 shadow-xs text-slate-700 hover:text-emerald-800 flex items-center justify-center transition-colors cursor-pointer"
-              title="Edit Profile"
-            >
-              <Edit2 className="w-3 h-3 stroke-[2.5]" />
-            </Button>
-          </div>
+  if (page === "edit") return <div className={styles.screen}><Header title="Edit Profile" onBack={() => setPage("root")} /><div className={styles.pageBody}><div className={styles.editAvatar}>{user?.avatarUrl ? <img src={user.avatarUrl} alt="Profile" /> : initials}</div><label className={styles.field}>Full name<input value={name} onChange={e => setName(e.target.value)} /></label><label className={styles.field}>Email address <span>Optional</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} /></label><label className={styles.field}>Mobile number<input value={mobile} readOnly aria-readonly="true" /><small>Your verified login number cannot be changed here.</small></label>{error && <p className={styles.error}>{error}</p>}<button type="button" className={styles.primaryButton} disabled={saving} onClick={() => void saveProfile()}>{saving ? "Saving…" : "Save changes"}</button></div></div>;
 
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-bold text-slate-900 tracking-tight truncate">
-                {userName}
-              </h2>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 shrink-0">
-                <ShieldCheck className="w-3 h-3 text-emerald-700" />
-                Verified
-              </span>
-            </div>
+  const informationPage = (title: string, content: React.ReactNode) => <div className={styles.screen}><Header title={title} onBack={() => setPage("root")} /><div className={styles.pageBody}>{content}</div></div>;
+  if (page === "notifications") return informationPage("Notifications", <div className={styles.infoCard}><Bell /><div><strong>Pickup updates</strong><p>ASLI KAATA sends supported pickup and payment updates through your device. Notification permission can be managed in your phone settings.</p></div></div>);
+  if (page === "language") return informationPage("Language", <div className={styles.selectionCard}><span><strong>English</strong><small>Current application language</small></span><Check /></div>);
+  if (page === "help") return informationPage("Help & Support", <div className={styles.faqs}><article><strong>How is scrap weighed?</strong><p>Your executive records the actual digital weight and itemised value during collection.</p></article><article><strong>Where can I track a pickup?</strong><p>Open My Pickups to view its current stage, assigned executive, summary and receipt.</p></article><article><strong>Need more help?</strong><p>Support contact details are not configured in this build. Your pickup details remain available under My Pickups.</p></article></div>);
+  if (page === "about") return informationPage("About ASLI KAATA", <div className={styles.about}><div className={styles.brandMark}>AK</div><h2>ASLI KAATA</h2><strong>Real Weight. Real Value.</strong><p>Transparent doorstep scrap collection with itemised digital weighing and accountable pickup records.</p></div>);
 
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
-              {userMobile}
-            </p>
-
-            <p className="text-[11px] text-slate-400 font-medium flex items-center gap-1 mt-1 truncate">
-              <MapPin className="w-3 h-3 text-emerald-700 shrink-0" />
-              <span>{location.areaName}, {location.city}</span>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Menu Options List (Screen 10) */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 divide-y divide-slate-100 shadow-xs overflow-hidden">
-        {/* Item 1: My Addresses */}
-        <Button aria-label="Next"
-          onClick={() => setActiveModal('addresses')}
-          className="w-full p-4 flex items-center justify-between hover:bg-slate-50 transition-colors text-left cursor-pointer group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
-              <MapPin className="w-4.5 h-4.5 stroke-[2.2]" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-900">My Addresses</p>
-              <p className="text-[11px] text-slate-400">Manage pickup locations & landmarks</p>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-        </Button>
-
-        {/* Item 2: Payment Methods */}
-        <Button aria-label="Next"
-          onClick={() => setActiveModal('payment')}
-          className="w-full p-4 flex items-center justify-between hover:bg-slate-50 transition-colors text-left cursor-pointer group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center">
-              <CreditCard className="w-4.5 h-4.5 stroke-[2.2]" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-900">Payment Preferences</p>
-              <p className="text-[11px] text-slate-400">
-                Device preference: {paymentPref === 'CASH' ? 'Cash on pickup' : 'Instant UPI'}
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-        </Button>
-
-        {/* Item 3: Notifications */}
-        <Button aria-label="Next"
-          onClick={() => setActiveModal('notifications')}
-          className="w-full p-4 flex items-center justify-between hover:bg-slate-50 transition-colors text-left cursor-pointer group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
-              <Bell className="w-4.5 h-4.5 stroke-[2.2]" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-900">Notifications</p>
-              <p className="text-[11px] text-slate-400">Device preferences for push updates & SMS</p>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-        </Button>
-
-        {/* Item 4: Help & Support */}
-        <Button aria-label="Next"
-          onClick={() => setActiveModal('help')}
-          className="w-full p-4 flex items-center justify-between hover:bg-slate-50 transition-colors text-left cursor-pointer group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-800 flex items-center justify-center">
-              <HelpCircle className="w-4.5 h-4.5 stroke-[2.2]" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-900">Help & Support</p>
-              <p className="text-[11px] text-slate-400">FAQs & WhatsApp assistance</p>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-        </Button>
-
-        {/* Item 5: About Us */}
-        <Button aria-label="Next"
-          onClick={() => setActiveModal('about')}
-          className="w-full p-4 flex items-center justify-between hover:bg-slate-50 transition-colors text-left cursor-pointer group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-800 flex items-center justify-center">
-              <Info className="w-4.5 h-4.5 stroke-[2.2]" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-900">About ASLI KAATA</p>
-              <p className="text-[11px] text-slate-400">Real Weight. Real Value. Mission</p>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-        </Button>
-
-        {/* Item 6: Language */}
-        <Button aria-label="Next"
-          onClick={() => setActiveModal('language')}
-          className="w-full p-4 flex items-center justify-between hover:bg-slate-50 transition-colors text-left cursor-pointer group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
-              <Globe className="w-4.5 h-4.5 stroke-[2.2]" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-900">Language</p>
-              <p className="text-[11px] text-slate-400">
-                Device preference: {language === 'en' ? 'English' : 'తెలుగు (Telugu)'}
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-        </Button>
-      </div>
-
-      {/* 3. Logout Button Card */}
-      <div className="bg-white rounded-3xl p-4 border border-rose-100 shadow-2xs">
-        <Button aria-label="Sign out"
-          onClick={onLogout}
-          className="w-full py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 active:scale-[0.99] text-rose-600 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
-        >
-          <LogOut className="w-4 h-4" />
-          <span>Log Out of Account</span>
-        </Button>
-      </div>
-
-      {/* SUB-MODAL 1: My Addresses */}
-      {activeModal === 'addresses' && (
-        <div className="fixed inset-0 z-50 bg-black/60  flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setActiveModal(null)} label="Saved Addresses" className="customer-modal-panel bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">Saved Addresses</h3>
-              <Button aria-label="Close"
-                onClick={() => setActiveModal(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-
-            <div className="overflow-y-auto my-3 space-y-2 flex-1 pr-1">
-              {addresses.map((addr) => (
-                <div
-                  key={addr._id || addr.id}
-                  className="p-3 rounded-2xl border border-slate-200 bg-slate-50/50 flex items-start justify-between gap-2"
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-slate-900">{addressTitle(addr)}</span>
-                      {addr.isDefault && (
-                        <span className="text-[11px] font-bold uppercase bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">
-                          Primary
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs font-medium text-slate-800">{addressLine(addr)}</p>
-                    {addr.landmark && (
-                      <p className="text-[11px] text-slate-500">Landmark: {addr.landmark}</p>
-                    )}
-                    <p className="text-[11px] text-slate-400">
-                      {addr.city}, {addr.state} - {addr.pincode}
-                    </p>
-                    {!addr.isDefault && (
-                      <Button
-                        type="button"
-                        onClick={() => makePrimary(addr)}
-                        className="text-[11px] font-bold text-emerald-800 hover:underline pt-1 cursor-pointer"
-                      >
-                        Make primary
-                      </Button>
-                    )}
-                  </div>
-                  {addresses.length > 1 && (
-                    <Button aria-label="Delete"
-                      onClick={() => handleDeleteAddress(addr._id || addr.id)}
-                      className="text-slate-400 hover:text-rose-600 p-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  )}
-                </div>
-              ))}
-
-              {isAddingAddress ? (
-                <AddAddressForm
-                  onSaved={handleAddressSaved}
-                  onCancel={() => setIsAddingAddress(false)}
-                  defaultLabel={nextAddressLabel(addresses)}
-                />
-              ) : addresses.length < MAX_SAVED_ADDRESSES ? (
-                <Button aria-label="Add"
-                  onClick={() => setIsAddingAddress(true)}
-                  className="w-full py-2.5 rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-600 text-xs font-bold text-slate-600 hover:text-emerald-800 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{addresses.length === 0 ? 'Add Address' : 'Add Another Address'}</span>
-                </Button>
-              ) : (
-                <p className="text-[11px] text-slate-400 text-center py-1">
-                  You can save up to {MAX_SAVED_ADDRESSES} addresses. Delete one to add another.
-                </p>
-              )}
-            </div>
-          </DialogSurface>
-        </div>
-      )}
-
-      {/* SUB-MODAL 2: Payment Preferences */}
-      {activeModal === 'payment' && (
-        <div className="fixed inset-0 z-50 bg-black/60  flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setActiveModal(null)} label="Payment Preferences" className="customer-modal-panel bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">Payment Preferences</h3>
-              <Button aria-label="Close"
-                onClick={() => setActiveModal(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-
-            <div className="my-4 space-y-2">
-              <label
-                onClick={() => setPaymentPref('CASH')}
-                className={`p-3 rounded-2xl border flex items-center justify-between cursor-pointer ${
-                  paymentPref === 'CASH'
-                    ? 'border-brand bg-emerald-50 text-brand font-bold'
-                    : 'border-slate-200 bg-white text-slate-700 font-medium'
-                }`}
-              >
-                <div>
-                  <p className="text-xs">Cash (Pay on Doorstep)</p>
-                  <p className="text-[11px] text-slate-400">Receive cash in hand after weigh-in</p>
-                </div>
-                {paymentPref === 'CASH' && <Check className="w-4 h-4" />}
-              </label>
-
-              <label
-                onClick={() => setPaymentPref('UPI')}
-                className={`p-3 rounded-2xl border flex items-center justify-between cursor-pointer ${
-                  paymentPref === 'UPI'
-                    ? 'border-brand bg-emerald-50 text-brand font-bold'
-                    : 'border-slate-200 bg-white text-slate-700 font-medium'
-                }`}
-              >
-                <div>
-                  <p className="text-xs">Instant UPI Transfer</p>
-                  <p className="text-[11px] text-slate-400">Transferred directly to your phone number / VPA</p>
-                </div>
-                {paymentPref === 'UPI' && <Check className="w-4 h-4" />}
-              </label>
-            </div>
-
-            <Button
-              onClick={() => setActiveModal(null)}
-              className="w-full py-2.5 rounded-xl bg-brand text-white text-xs font-bold"
-            >
-              Done
-            </Button>
-          </DialogSurface>
-        </div>
-      )}
-
-      {/* SUB-MODAL 3: Help & Support */}
-      {activeModal === 'help' && (
-        <div className="fixed inset-0 z-50 bg-black/60  flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setActiveModal(null)} label="Help & Support" className="customer-modal-panel bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">Help & Support</h3>
-              <Button aria-label="Close"
-                onClick={() => setActiveModal(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <p className="font-medium text-slate-900">How does weigh-in work?</p>
-                <p className="text-slate-500 text-[11px] mt-0.5">
-                  Our executive brings an ISO-certified digital weighing scale. The weight is visible to you, and rates are locked transparently.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <p className="font-medium text-slate-900">What if I have bulk scrap?</p>
-                <p className="text-slate-500 text-[11px] mt-0.5">
-                  Orders over bulk thresholds get dedicated pickers assigned directly with higher transport capacity.
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-2 flex gap-2">
-              <a
-                href="https://wa.me/919876543210"
-                target="_blank"
-                rel="noreferrer"
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                WhatsApp
-              </a>
-              <a
-                href="tel:9876543210"
-                className="flex-1 py-2.5 rounded-xl bg-brand text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs"
-              >
-                <Phone className="w-3.5 h-3.5" />
-                Call Helpline
-              </a>
-            </div>
-          </DialogSurface>
-        </div>
-      )}
-
-      {/* SUB-MODAL 4: About Us */}
-      {activeModal === 'about' && (
-        <div className="fixed inset-0 z-50 bg-black/60  flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setActiveModal(null)} label="About ASLI KAATA" className="customer-modal-panel bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">About ASLI KAATA</h3>
-              <Button aria-label="Close"
-                onClick={() => setActiveModal(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-
-            <div className="text-xs text-slate-600 space-y-2 leading-relaxed">
-              <p>
-                <strong>ASLI KAATA</strong> represents transparency and honesty in doorstep scrap collection.
-              </p>
-              <p>
-                <strong className="data-value">Real Weight. Real Value:</strong> We eliminate faulty mechanical scales by mandating digital precision scales and itemized receipt vouchers.
-              </p>
-              <p className="text-[11px] text-slate-400">
-                Operating proudly across Vijayawada and Krishna District.
-              </p>
-            </div>
-
-            <Button
-              onClick={() => setActiveModal(null)}
-              className="w-full py-2.5 rounded-xl bg-brand text-white text-xs font-bold mt-2"
-            >
-              Close
-            </Button>
-          </DialogSurface>
-        </div>
-      )}
-
-      {/* SUB-MODAL 5: Language */}
-      {activeModal === 'language' && (
-        <div className="fixed inset-0 z-50 bg-black/60  flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setActiveModal(null)} label="Select Language" className="customer-modal-panel bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">Select Language</h3>
-              <Button aria-label="Close"
-                onClick={() => setActiveModal(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-
-            <div className="space-y-2 my-2">
-              <Button
-                onClick={() => {
-                  setLanguage('en');
-                  setActiveModal(null);
-                }}
-                className={`w-full p-3 rounded-2xl border flex items-center justify-between ${
-                  language === 'en' ? 'border-brand bg-emerald-50 text-brand font-bold' : 'border-slate-200'
-                }`}
-              >
-                <span className="text-xs">English</span>
-                {language === 'en' && <Check className="w-4 h-4" />}
-              </Button>
-
-              <Button
-                onClick={() => {
-                  setLanguage('te');
-                  setActiveModal(null);
-                }}
-                className={`w-full p-3 rounded-2xl border flex items-center justify-between ${
-                  language === 'te' ? 'border-brand bg-emerald-50 text-brand font-bold' : 'border-slate-200'
-                }`}
-              >
-                <span className="text-xs">తెలుగు (Telugu)</span>
-                {language === 'te' && <Check className="w-4 h-4" />}
-              </Button>
-            </div>
-          </DialogSurface>
-        </div>
-      )}
-    </div>
-  );
+  return <div className={styles.screen}><Header title="My Profile" /><div className={styles.pageBody}>
+    <section className={styles.identity}><button type="button" className={styles.editIdentity} onClick={() => setPage("edit")} aria-label="Edit profile"><Edit3 /></button><div className={styles.avatar}>{user?.avatarUrl ? <img src={user.avatarUrl} alt="Profile" /> : initials}</div><div className={styles.identityText}><h2>{displayName}</h2><p>{mobile}</p><button type="button" onClick={() => setPage("addresses")}><MapPin /> <span>{addressText}</span><ChevronRight /></button></div></section>
+    <section><h2 className={styles.sectionTitle}>Account & Preferences</h2><div className={styles.group}><Row icon={UserRound} title="Personal details" subtitle="Name, email and login number" onClick={() => setPage("edit")} /><Row icon={MapPin} title="My addresses" subtitle={`${addresses.length} of ${MAX_SAVED_ADDRESSES} saved`} onClick={() => setPage("addresses")} /><Row icon={CreditCard} title="Payment preference" subtitle={payment?.method === 'UPI' ? `UPI · ${payment.upiId || ''}` : payment?.method === 'DONATE' ? 'Donation' : 'Cash'} onClick={() => setSheet("payment")} /><Row icon={Bell} title="Notifications" subtitle="Device pickup updates" onClick={() => setPage("notifications")} /><Row icon={Globe2} title="Language" subtitle="English" onClick={() => setPage("language")} /></div></section>
+    <section><h2 className={styles.sectionTitle}>Support & Information</h2><div className={styles.group}><Row icon={HelpCircle} title="Help & Support" onClick={() => setPage("help")} /><Row icon={Info} title="About ASLI KAATA" onClick={() => setPage("about")} /></div></section>
+    <button type="button" className={styles.logout} onClick={() => setSheet("logout")}><LogOut /> Log out</button>
+  </div>
+  {sheet === "payment" && <SheetView title="Payment preference" onClose={() => setSheet(null)}><PaymentMethodsPanel onSaved={value => setPayment(value)} /></SheetView>}
+  {sheet === "logout" && <SheetView title="Log out?" onClose={() => setSheet(null)}><p className={styles.sheetCopy}>You will need to sign in again to manage pickups.</p><div className={styles.sheetButtons}><button onClick={() => setSheet(null)}>Cancel</button><button className={styles.dangerButton} onClick={onLogout}>Log out</button></div></SheetView>}
+  </div>;
 };

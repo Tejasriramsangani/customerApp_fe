@@ -14,7 +14,7 @@ export function AuthIllustration({ kind }: {
       <path d="m226 69 11-25m5 43 19-10" stroke="#FFC615" strokeWidth="10" strokeLinecap="round"/>
     </svg>
   </div>;
-    return <div className={kind === 'avatar' ? styles.avatar : styles.hero}>
-    <Image src={kind === 'avatar' ? '/onboarding/Trusted Recycling Collection Crew.png' : '/onboarding/Payment Received_ Recycling Made Easy.png'} alt={kind === 'avatar' ? 'Friendly ASLI KAATA collection professional' : 'A customer using her phone beside an ASLI KAATA pickup vehicle'} fill sizes="(max-width: 430px) 100vw, 430px" loading="eager" className={kind === 'avatar' ? styles.avatarImage : styles.heroImage}/>
+    return <div className={kind === 'avatar' ? styles.avatar : styles.loginHero}>
+    <Image src={kind === 'avatar' ? '/onboarding/Trusted Recycling Collection Crew.png' : '/auth/login-vijayawada-pickup.png'} alt={kind === 'avatar' ? 'Friendly ASLI KAATA collection professional' : 'ASLI KAATA scrap collection vehicle and driver in Vijayawada'} fill sizes="(max-width: 430px) 100vw, 430px" loading="eager" className={kind === 'avatar' ? styles.avatarImage : styles.loginReferenceImage}/>
   </div>;
 }

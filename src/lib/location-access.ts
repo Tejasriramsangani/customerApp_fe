@@ -7,6 +7,7 @@ export interface PermissionStatus {
   servicesEnabled: boolean;
 }
 interface NativeLocationSettings {
+  addListener(event: "resume", callback: () => void): Promise<{ remove(): Promise<void> }>;
   status(): Promise<PermissionStatus>;
   request(): Promise<PermissionStatus>;
   position(): Promise<DevicePosition>;
@@ -142,4 +143,10 @@ export async function locateDevice(): Promise<PositionResult> {
   } finally {
     pending = null;
   }
+}
+
+/** Native resume is emitted by the existing LocationAccess plugin. */
+export async function onLocationResume(callback: () => void): Promise<() => void> {
+  if (!isNativeLocation()) return () => {};
+  try { const listener = await native.addListener("resume", callback); return () => { void listener.remove(); }; } catch { return () => {}; }
 }

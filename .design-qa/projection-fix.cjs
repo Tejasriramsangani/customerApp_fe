@@ -1,0 +1,1 @@
+const fs=require('fs');const p='aslikaata_be/src/modules/pickups/admin-pickup-projection.ts';let s=fs.readFileSync(p,'utf8').replaceAll('categories, status, assignment, timestamps','categories, status, assignment, timestamps, preparation');fs.writeFileSync(p,s);

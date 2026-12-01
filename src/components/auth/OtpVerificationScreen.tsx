@@ -1,9 +1,9 @@
 "use client";
 import { Button } from '../ui';
-import { AuthIllustration } from './AuthIllustration';
 import styles from './Authentication.module.css';
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Edit2, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import Image from 'next/image';
+import { ArrowLeft, ArrowRight, Edit2, Loader2, Sparkles } from 'lucide-react';
 import { apiClient, getApiErrorMessage, normalizeMobile } from '../../lib/api-client';
 import { useAuth } from '../../context/AuthContext';
 interface OtpVerificationScreenProps {
@@ -14,7 +14,7 @@ interface OtpVerificationScreenProps {
     onEditMobile: () => void;
     onSuccess: (isNewUser: boolean) => void;
 }
-export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mobileNumber, initialDevOtp = null, onBack, onEditMobile, onSuccess, }) => {
+export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mobileNumber, initialDevOtp = null, onEditMobile, onSuccess, }) => {
     const { login } = useAuth();
     const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
     const [timer, setTimer] = useState(30);
@@ -22,7 +22,9 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
     const [isResending, setIsResending] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [devOtp, setDevOtp] = useState<string | null>(initialDevOtp);
+    const [isExiting, setIsExiting] = useState(false);
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+    const exitTimerRef = useRef<number | null>(null);
     // 30s Countdown Timer
     useEffect(() => {
         if (timer <= 0)
@@ -36,6 +38,15 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
     useEffect(() => {
         inputRefs.current[0]?.focus();
     }, []);
+    useEffect(() => () => {
+        if (exitTimerRef.current !== null)
+            window.clearTimeout(exitTimerRef.current);
+    }, []);
+    const handleEdit = () => {
+        setIsExiting(true);
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        exitTimerRef.current = window.setTimeout(onEditMobile, reduceMotion ? 0 : 300);
+    };
     const handleChange = (index: number, value: string) => {
         const cleanVal = value.replace(/\D/g, '');
         if (!cleanVal) {
@@ -170,7 +181,17 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
             setOtp(devOtp.split(''));
     };
     const isFull = otp.every((d) => d !== '');
-    return (<section className={styles.screen} aria-labelledby="otp-heading"><header className={styles.header}><Button onClick={onBack} className={styles.back} aria-label="Back"><ArrowLeft size={22}/></Button></header><AuthIllustration kind="otp"/><div className={styles.content}><h1 id="otp-heading">Enter the OTP</h1><div className={styles.mobileCaption}><p>We&apos;ve sent a 6-digit code to<br /><strong>+91 {normalizeMobile(mobileNumber).replace(/^\+?91/, '')}</strong></p><Button onClick={onEditMobile} className={styles.editMobile} aria-label="Edit mobile number"><Edit2 size={16}/></Button></div>
+    const localMobile = normalizeMobile(mobileNumber).replace(/^\+?91/, '');
+    const formattedMobile = `${localMobile.slice(0, 5)} ${localMobile.slice(5)}`;
+    const configuredChannel = (process.env.NEXT_PUBLIC_OTP_DELIVERY_CHANNEL || 'whatsapp').toLowerCase();
+    const deliveryLabel = configuredChannel === 'whatsapp' ? 'WhatsApp' : configuredChannel === 'sms' ? 'SMS' : 'your configured channel';
+    return (<section className={`${styles.screen} ${styles.otpScreen} ${isExiting ? styles.otpExiting : ''}`} aria-labelledby="otp-heading">
+      <div className={styles.otpBrandHeader} aria-label="ASLI KAATA">
+        <Button onClick={handleEdit} className={styles.otpHeaderBack} aria-label="Back to mobile number"><ArrowLeft size={22}/></Button>
+        <Image className={styles.otpLogo} src="/auth/Asli_Kaata_App_Logo_Model_2-Photoroom.png" alt="ASLI KAATA — Real Weight. Real Value." width={2171} height={724} priority />
+      </div>
+      <div className={`${styles.content} ${styles.otpContent}`}><h1 id="otp-heading">OTP Verification</h1><p className={styles.otpIntro}>We&apos;ve sent a 6-digit verification code to</p><div className={styles.mobileCaption}><strong>+91 {formattedMobile}</strong><Button onClick={handleEdit} className={styles.editMobile} aria-label="Edit mobile number"><Edit2 size={16}/></Button></div>
+    {!devOtp && <div className={styles.deliveryInfo}>{configuredChannel === 'whatsapp' ? <span>You&apos;ll receive your OTP on <Image className={styles.whatsappAsset} src="/auth/whatsapp-phone.png" alt="" width={1200} height={1200}/><strong>WhatsApp</strong>.</span> : <span>You&apos;ll receive your OTP via <strong>{deliveryLabel}</strong>.</span>}</div>}
     <div className={styles.otpFields} role="group" aria-label="Six-digit verification code">{otp.map((digit, idx) => <input key={idx} ref={el => { inputRefs.current[idx] = el; }} type="text" inputMode="numeric" autoComplete={idx === 0 ? 'one-time-code' : 'off'} maxLength={idx === 0 ? 6 : 1} value={digit} aria-label={'OTP digit ' + (idx + 1)} aria-invalid={!!errorMessage} disabled={isVerifying} data-filled={!!digit} onChange={e => handleChange(idx, e.target.value)} onKeyDown={e => handleKeyDown(idx, e)} onPaste={handlePaste}/>)}</div>
         {/* SMS_PROVIDER=mock: no SMS is sent, so show the OTP that was just generated */}
         {devOtp && (<div className="mt-5 mx-auto max-w-sm p-3 rounded-2xl bg-amber-50 border border-amber-200 text-left space-y-1.5">
@@ -191,6 +212,6 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
           </div>)}
 
 
-    {errorMessage && <p role="alert" className={styles.error}>{errorMessage}</p>}<div className={styles.resend}>{timer > 0 ? <p>Resend OTP in <strong>00:{String(timer).padStart(2, '0')}</strong></p> : <Button onClick={handleResendOtp} disabled={isResending} className={styles.textButton}><RefreshCw size={15} className={isResending ? styles.spinner : undefined}/> Resend OTP</Button>}</div>
-    <Button onClick={() => handleVerify()} disabled={!isFull || isVerifying} aria-busy={isVerifying} className={styles.primary}>{isVerifying ? <><Loader2 size={18} className={styles.spinner}/> Verifying Code...</> : 'Verify & Continue'}</Button></div></section>);
+    {errorMessage && <p role="alert" className={styles.error}>{errorMessage}</p>}<div className={styles.resend}>{timer > 0 ? <p>Resend OTP in <strong>00:{String(timer).padStart(2, '0')}</strong></p> : <Button onClick={handleResendOtp} disabled={isResending} className={styles.textButton}>{isResending ? 'Resending…' : 'Resend OTP'}</Button>}</div>
+    <Button onClick={() => handleVerify()} disabled={!isFull || isVerifying} aria-busy={isVerifying} className={`${styles.primary} ${styles.otpPrimary}`}>{isVerifying ? <><Loader2 size={18} className={styles.spinner}/> Verifying Code...</> : <>Verify &amp; Continue <ArrowRight size={20} aria-hidden="true"/></>}</Button></div></section>);
 };

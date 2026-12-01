@@ -1,23 +1,36 @@
 "use client";
 
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PackageOpen, RefreshCw, Search, X } from 'lucide-react';
 import { Button, Skeleton } from '../ui';
-import React, { useState, useEffect, useMemo } from 'react';
-import { motion } from 'framer-motion';
-import { Search, ArrowRight, Tag } from 'lucide-react';
-import { apiClient } from '../../lib/api-client';
+import { usePickupBooking } from '../../context/PickupBookingContext';
+import { CatalogImage } from '../common/CatalogImage';
+import { formatPaiseRate } from '../../lib/rate-formatter';
+import { catalogRateLabel } from '../../lib/catalog-rate-label';
+import styles from './ScrapRatesScreen.module.css';
 
-interface ScrapRatesScreenProps {
-  areaName: string;
-  onBookPickup: () => void;
+export interface ScrapRatesScreenProps {
+  areaName?: string;
+  /** Informational embedded view never changes booking selections. */
+  informational?: boolean;
+  initialCategoryId?: string | null;
+  initialProductId?: string | null;
+  /** Stable identity for one intentional Home selection; new object per tap. */
+  navigationKey?: object | null;
+  /** Retained for legacy callers; product cards no longer navigate to booking. */
+  onBookPickup?: (product?: { id: string; categoryId: string }) => void;
 }
 
 interface ScrapRateItem {
   id: string;
   name: string;
-  category: string;
-  subLabel: string;
-  pricePerKg: number;
-  unit: string;
+  categoryId: string;
+  categoryName: string;
+  pricingModel: 'FIXED_PER_KG' | 'FIXED_PER_PIECE' | 'RANGE_PER_PIECE';
+  formattedPrice: string;
+  unit: string | null;
+  rateAvailable: boolean;
+  imageUrl: string | null;
   emoji: string;
 }
 
@@ -26,176 +39,278 @@ interface CategoryPill {
   label: string;
 }
 
-export const ScrapRatesScreen: React.FC<ScrapRatesScreenProps> = ({
-  areaName,
-  onBookPickup,
-}) => {
-  const [selectedCategory, setSelectedCategory] = useState('all');
+const SEARCH_MATERIALS = ['Copper', 'Iron', 'Newspapers', 'Aluminum', 'Plastic', 'Cardboard', 'Books', 'Clothes', 'Steel', 'Brass'] as const;
+
+export const ScrapRatesScreen: React.FC<ScrapRatesScreenProps> = ({ initialCategoryId, initialProductId, navigationKey, informational = false }) => {
+  const {
+    categories,
+    isCatalogLoading,
+    catalogError,
+    catalogIsStale,
+    refreshCatalog,
+  } = usePickupBooking();
+
+  const [activeCategory, setActiveCategory] = useState(initialCategoryId || 'all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [rates, setRates] = useState<ScrapRateItem[]>([]);
-  const [categoryPills, setCategoryPills] = useState<CategoryPill[]>([{ id: 'all', label: 'All' }]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [catalogScrolled, setCatalogScrolled] = useState(false);
+  const [highlightedProduct, setHighlightedProduct] = useState<string | null>(null);
+  const categoryScrollerRef = useRef<HTMLDivElement>(null);
+  const consumedNavigationKey = useRef<object | string | null>(null);
+  const pendingNavigationKey = useRef<object | string | null>(null);
 
-  // Fetch live catalog from backend
-  useEffect(() => {
-    async function fetchLiveCatalog() {
-      setIsLoading(true);
-      try {
-        const res = await apiClient.get('/catalog');
-        if (res.success && Array.isArray(res.data)) {
-          const mapped: ScrapRateItem[] = [];
-          const pills: CategoryPill[] = [{ id: 'all', label: 'All' }];
-          // /catalog only returns admin-enabled categories/products, with margin-inclusive rates.
-          res.data.forEach((cat: any) => {
-            const catId = String(cat._id || cat.id);
-            if (Array.isArray(cat.products)) {
-              let hasPricedProduct = false;
-              cat.products.forEach((p: any) => {
-                const price = p.activeRate?.ratePerKgRupees ??
-                  (p.activeRate?.ratePerKgPaise != null ? p.activeRate.ratePerKgPaise / 100 : null);
-                if (price == null) return;
-                hasPricedProduct = true;
-                mapped.push({
-                  id: p._id || p.id,
-                  name: p.name,
-                  category: catId,
-                  subLabel: `Verified ${cat.name} material`,
-                  pricePerKg: Number(price),
-                  unit: p.unit || 'kg',
-                  emoji: p.emoji || cat.emoji || '♻️',
-                });
-              });
-              if (hasPricedProduct) pills.push({ id: catId, label: cat.name });
-            }
-          });
-          setRates(mapped);
-          setCategoryPills(pills);
-        }
-      } catch {
-        setRates([]);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    fetchLiveCatalog();
-  }, []);
+  // Map active categories and products from the shared context
+  const { rates, categoryPills } = useMemo(() => {
+    const mappedRates: ScrapRateItem[] = [];
+    const pills: CategoryPill[] = [{ id: 'all', label: 'All' }];
 
+    categories.forEach((category) => {
+      if (!category.products || category.products.length === 0) return;
+
+      pills.push({
+        id: category.id,
+        label: category.name,
+      });
+
+      category.products.forEach((product) => {
+        const pricingModel = product.pricingModel || 'FIXED_PER_KG';
+        const rateLabel = catalogRateLabel({ ...product, pricingModel }, formatPaiseRate);
+          const configuredRateLabel = product.hasPublishedRate || product.isSyntheticTestRate ? rateLabel : null;
+        mappedRates.push({
+          id: product.id,
+          name: product.name,
+          categoryId: category.id,
+          categoryName: category.name,
+          pricingModel,
+            formattedPrice: configuredRateLabel?.formattedPrice ?? 'Rate unavailable',
+            unit: configuredRateLabel?.unit ?? null,
+            rateAvailable: configuredRateLabel !== null,
+          imageUrl: product.imageUrl,
+          emoji: product.emoji || category.emoji || '♻️',
+        });
+      });
+    });
+
+    return { rates: mappedRates, categoryPills: pills };
+  }, [categories]);
+
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
   const filteredRates = useMemo(() => {
     return rates.filter((item) => {
-      const matchesCategory =
-        selectedCategory === 'all' || item.category === selectedCategory;
       const matchesSearch =
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.subLabel.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesCategory && matchesSearch;
+        !normalizedQuery ||
+        item.name.toLocaleLowerCase().includes(normalizedQuery) ||
+        item.categoryName.toLocaleLowerCase().includes(normalizedQuery);
+      return matchesSearch;
     });
-  }, [rates, selectedCategory, searchQuery]);
+  }, [rates, normalizedQuery]);
+
+  const groups = useMemo(() => {
+    return categoryPills
+      .slice(1)
+      .map((category) => ({
+        ...category,
+        items: filteredRates.filter((item) => item.categoryId === category.id),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [categoryPills, filteredRates]);
+
+  useEffect(() => {
+    const targetKey = navigationKey ?? initialProductId ?? null;
+    if (!initialProductId || !targetKey || consumedNavigationKey.current === targetKey || pendingNavigationKey.current === targetKey) return;
+    if (!filteredRates.some((item) => item.id === initialProductId)) return;
+    let timer: number | undefined;
+    let observer: IntersectionObserver | undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const card = document.getElementById(`scrap-product-${initialProductId}`);
+      const catalog = document.getElementById('scrap-catalog-start');
+      if (!card || !catalog) return;
+      pendingNavigationKey.current = targetKey;
+      catalog.scrollTo({ top: card.offsetTop - catalog.offsetTop - (catalog.clientHeight - card.offsetHeight) / 2, behavior: 'smooth' });
+      observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting || consumedNavigationKey.current === targetKey) return;
+        observer?.disconnect();
+        pendingNavigationKey.current = null;
+        consumedNavigationKey.current = targetKey;
+        setHighlightedProduct(initialProductId);
+        timer = window.setTimeout(() => setHighlightedProduct((current) => current === initialProductId ? null : current), 1000);
+      }, { root: catalog, threshold: 0.5 });
+      observer.observe(card);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      if (timer !== undefined) window.clearTimeout(timer);
+      if (pendingNavigationKey.current === targetKey) pendingNavigationKey.current = null;
+    };
+  }, [filteredRates, initialCategoryId, initialProductId, navigationKey]);
+
+  const selectCategory = (categoryId: string) => {
+    setActiveCategory(categoryId);
+    setSearchQuery('');
+    const catalog = document.getElementById('scrap-catalog-start');
+    if (!catalog) return;
+    if (categoryId === 'all') {
+      catalog.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const section = document.getElementById(`category-section-${categoryId}`);
+        if (section) catalog.scrollTo({ top: section.offsetTop - 8, behavior: 'smooth' });
+      });
+    });
+  };
+
+  const onCatalogScroll = (element: HTMLDivElement) => {
+    setCatalogScrolled(element.scrollTop > 2);
+    if (element.scrollTop <= 2) {
+      setActiveCategory('all');
+      return;
+    }
+    let visibleCategory = 'all';
+    for (const group of groups) {
+      const section = document.getElementById(`category-section-${group.id}`);
+      if (section && section.offsetTop <= element.scrollTop + 30) visibleCategory = group.id;
+      else if (section && section.offsetTop > element.scrollTop + 30) break;
+    }
+    setActiveCategory((current) => current === visibleCategory ? current : visibleCategory);
+  };
 
   return (
-    <div className="space-y-4 pb-20">
-      {/* Title & Locality Info */}
-      <div className="flex items-center justify-between px-1">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Scrap Rates</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Live doorstep rates in <span className="font-bold text-emerald-800">{areaName || 'Vijayawada'}</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-bold text-emerald-800">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Updated Today</span>
-        </div>
-      </div>
+    <section className={`${styles.screen} ${informational ? styles.embedded : ''}`} aria-labelledby={informational ? undefined : 'scrap-rates-heading'} aria-label={informational ? 'Current scrap rates' : undefined}>
+      {!informational && <header className={styles.header}>
+        <h1 id="scrap-rates-heading">Scrap Rates</h1>
+      </header>}
 
-      {/* Search Bar */}
-      <label htmlFor="scrap-rate-search" className="block text-sm font-semibold text-copy">Find a material</label>
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <input id="scrap-rate-search"
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search newspaper, iron, copper, plastic..."
-          className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all shadow-xs"
-        />
-        {searchQuery && (
-          <Button
-            onClick={() => setSearchQuery('')}
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
-          >
-            ✕
-          </Button>
-        )}
-      </div>
-
-      {/* Category Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 -mx-1 px-1">
-        {categoryPills.map((cat) => (
-          <Button
-            key={cat.id}
-            onClick={() => setSelectedCategory(cat.id)}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-              selectedCategory === cat.id
-                ? 'bg-brand text-white shadow-md '
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            {cat.label}
-          </Button>
-        ))}
-      </div>
-
-      {/* Itemized Rates List */}
-      <div className="grid grid-cols-1 gap-3" aria-busy={isLoading}>
-        {isLoading && <div role="status" aria-label="Loading scrap rates" className="col-span-full grid grid-cols-1 gap-3">{[0, 1, 2, 3].map(index => <Skeleton key={index} className="h-24" />)}</div>}
-        {filteredRates.map((item) => (
-          <motion.div
-            key={item.id}
-            whileTap={{ scale: 0.99 }}
-            className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between hover:border-emerald-300 transition-all"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center text-2xl shrink-0">
-                {item.emoji}
-              </div>
-              <div>
-                <h4 className="text-base font-extrabold text-slate-900 leading-tight">
-                  {item.name}
-                </h4>
-                <p className="text-[11px] text-slate-500 mt-0.5">{item.subLabel}</p>
-              </div>
-            </div>
-
-            <div className="text-right shrink-0">
-              <span className="data-value text-base text-brand block">
-                ₹{item.pricePerKg}
-                <span className="text-[11px] font-normal text-slate-500">/{item.unit}</span>
-              </span>
-              <span className="text-[11px] text-slate-400">Trend —</span>
-            </div>
-          </motion.div>
-        ))}
-
-        {!isLoading && filteredRates.length === 0 && (
-          <div className="text-center py-10 text-slate-400 bg-white rounded-3xl border border-slate-100">
-            <Tag className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-            <p className="text-xs font-semibold">No materials found for "{searchQuery}"</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">Try searching for iron, paper or plastic</p>
+      <div className={styles.body}>
+        {catalogIsStale && !isCatalogLoading && rates.length > 0 && (
+          <div className={styles.staleNotice} role="status">
+            Showing cached rates. Rates will be confirmed when you schedule a pickup.
           </div>
         )}
-      </div>
 
-      {/* Sticky Bottom Floating Booking CTA */}
-      <div className="customer-rates-action fixed left-0 right-0 max-w-[430px] mx-auto px-4 z-20 pointer-events-none">
-        <motion.button
-          whileTap={{ scale: 0.96 }}
-          onClick={onBookPickup}
-          className="w-full py-3.5 rounded-2xl bg-brand text-white font-bold text-xs shadow-xl  flex items-center justify-center gap-2 pointer-events-auto hover:bg-[var(--brand-hover)] transition-all"
-        >
-          <span>Book A Scrap Pickup Now</span>
-          <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-        </motion.button>
+        <div className={`${styles.controls} ${catalogScrolled ? styles.controlsScrolled : ''}`}>
+        <div className={`${styles.searchBox} ${isSearchFocused ? styles.searchFocused : ''}`}>
+          <Search size={20} aria-hidden="true" />
+          <div className={styles.searchInputWrap}>
+            {!searchQuery && !isSearchFocused && (
+              <span className={styles.animatedPlaceholder} aria-hidden="true">
+                <span className={styles.stationarySearch}>Search for</span>
+                <span className={styles.materialRollWindow}>
+                  <span className={styles.materialRollTrack}>
+                    {SEARCH_MATERIALS.map((material) => <span key={material}>&quot;{material}&quot;</span>)}
+                    <span aria-hidden="true">&quot;{SEARCH_MATERIALS[0]}&quot;</span>
+                  </span>
+                </span>
+              </span>
+            )}
+            <input
+              id="scrap-rate-search"
+              type="search"
+              value={searchQuery}
+              onFocus={() => setIsSearchFocused(true)}
+              onBlur={() => setIsSearchFocused(false)}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              aria-label="Search scrap materials"
+              autoComplete="off"
+            />
+          </div>
+          {searchQuery && (
+            <Button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className={styles.clearSearch}
+              aria-label="Clear material search"
+            >
+              <X size={18} />
+            </Button>
+          )}
+        </div>
+
+        <div ref={categoryScrollerRef} className={styles.categoryScroller} aria-label="Scrap categories">
+          {categoryPills.map((category) => (
+            <Button
+              type="button"
+              key={category.id}
+              aria-pressed={activeCategory === category.id}
+              onClick={() => selectCategory(category.id)}
+              className={`${styles.categoryChip} ${activeCategory === category.id ? styles.activeChip : ''}`}
+            >
+              <span>{category.label}</span>
+            </Button>
+          ))}
+        </div>
+        </div>
+
+        <div id="scrap-catalog-start" className={styles.catalog} aria-busy={isCatalogLoading} onScroll={(event) => onCatalogScroll(event.currentTarget)}>
+          {isCatalogLoading && rates.length === 0 && (
+            <div className={styles.loadingGrid} role="status" aria-label="Loading scrap rates">
+              {[0, 1, 2, 3, 4, 5].map((index) => (
+                <Skeleton key={index} className={styles.cardSkeleton} />
+              ))}
+            </div>
+          )}
+
+          {groups.map((group) => (
+            <section key={group.id} id={`category-section-${group.id}`} data-category-section={group.id} className={styles.categorySection} aria-labelledby={`category-${group.id}`}>
+              <div className={styles.sectionHeading}>
+                <h2 id={`category-${group.id}`}>{group.label}</h2>
+              </div>
+              <div className={styles.cardGrid}>
+                {group.items.map((item) => {
+                  return (
+                    <article key={item.id}
+                      id={!informational ? `scrap-product-${item.id}` : undefined}
+                      className={`${styles.materialCard} ${highlightedProduct === item.id ? styles.highlightedCard : ''}`}
+                      aria-label={`${item.name}, ${item.formattedPrice}${item.unit ? ` per ${item.unit}` : ''}`}>
+                      <span className={styles.cardTop}>
+                        <strong>{item.name}</strong>
+                      </span>
+                      <span className={styles.materialVisual}>
+                      <CatalogImage
+                        src={item.imageUrl}
+                        alt={item.name}
+                        fallbackEmoji={item.emoji}
+                        width={180}
+                        height={120}
+                        sizes="(max-width: 389px) 45vw, (max-width: 649px) 30vw, 22vw"
+                        emojiClassName={styles.emoji}
+                      />
+                      </span>
+                      <span className={`${styles.price} ${!item.rateAvailable ? styles.priceUnavailable : ''}`}>
+                      {item.rateAvailable && item.unit ? <><strong>{item.formattedPrice}</strong><small>/{item.unit}</small></> : item.formattedPrice}
+                      </span>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+
+          {!isCatalogLoading && groups.length === 0 && (
+            <div className={styles.emptyState}>
+              <PackageOpen size={36} aria-hidden="true" />
+              <h2>{catalogError || 'No matching materials found'}</h2>
+              <p>
+                {catalogError
+                  ? 'Please check your connection and retry.'
+                  : 'Try a different material name or category.'}
+              </p>
+              {catalogError && (
+                <button
+                  type="button"
+                  onClick={() => void refreshCatalog(true)}
+                  className={styles.retryBtn}
+                >
+                  <RefreshCw size={14} />
+                  <span>Retry</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   );
 };

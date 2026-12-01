@@ -1,25 +1,29 @@
-@import "tailwindcss";
+@import "tailwindcss" source("../");
 @import "./design-system.css";
 
-.customer-preview {
-  position: fixed;
-  inset: 0;
-  height: 100vh;
-  height: var(--customer-viewport-height, 100dvh);
-  overflow: hidden;
+/* Android reserves these regions natively and reports zero CSS insets.
+   Other browsers reserve their safe areas once, outside all content/portals. */
+.customer-safe-frame {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 .customer-mobile-shell {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
   container-type: size;
   container-name: customer-app;
-  height: 100%;
   min-height: 0;
   overflow: hidden;
   transform: translateZ(0);
-  padding-top: env(safe-area-inset-top, 0px);
 }
 .customer-screen { height: 100%; min-height: 0; flex: 1; }
 .customer-screen > header, .customer-screen > footer { flex-shrink: 0; }
 .customer-main { min-height: 0; flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.customer-main[data-rates="true"] { display: flex; flex-direction: column; overflow: hidden; }
 .customer-bottom-nav { flex-shrink: 0; }
 .customer-auth-screen { display: flex; flex-direction: column; }
 .customer-auth-header, .customer-auth-actions { flex-shrink: 0; }
@@ -33,10 +37,10 @@
 .customer-main[data-booking=true] { overflow: hidden; }
 .customer-modal-panel { min-height: 0; max-height: 90%; overflow-y: auto; }
 .customer-modal-panel .overflow-y-auto { min-height: 0; }
-.customer-rates-action { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+.customer-rates-action { bottom: 80px; }
 .customer-offline-content { overflow-y: auto; justify-content: safe center; }
 .customer-offline-content > * { flex-shrink: 0; }
-.customer-toast { top: calc(16px + env(safe-area-inset-top, 0px)); }
+.customer-toast { top: 16px; }
 
 @container customer-app (max-height: 740px) {
   .customer-auth-screen { padding: 16px 20px; }
@@ -55,5 +59,5 @@
 
 @layer base {
   html, body { height: 100%; width: 100%; margin: 0; overflow: hidden; }
-  body { overscroll-behavior: none; }
+  body { overscroll-behavior: none; background: #f1f3f2; }
 }

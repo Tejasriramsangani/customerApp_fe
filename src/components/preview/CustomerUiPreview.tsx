@@ -22,6 +22,7 @@ import { OnboardingCarousel } from '../onboarding/OnboardingCarousel';
 
 function Screens({ screen, change }: { screen: string; change: (screen: string) => void }) {
   const [tab, setTab] = useState<NavTab>('home');
+  const [catalogTarget, setCatalogTarget] = useState<{ categoryId: string; productId: string } | null>(null);
   const { setLocation } = useLocation();
   useEffect(() => { setLocation({ ...previewPlace, source: 'manual', addressId: '640000000000000000000004' }); }, [setLocation]);
   const home = () => change('app');
@@ -30,14 +31,14 @@ function Screens({ screen, change }: { screen: string; change: (screen: string) 
   if (screen === 'personalize') return <PersonalizationScreen onBack={home} onComplete={home} />;
   if (screen === 'onboarding') return <OnboardingCarousel onComplete={home} />;
   if (screen === 'address') return <div className="customer-main p-4"><AddAddressForm initialPlace={previewPlace} onSaved={home} onCancel={home} /></div>;
-  return <div className="customer-screen flex flex-col min-h-0"><TopAppBar onNotificationClick={() => {}} />
-    <main className="customer-main px-4 py-4">
-      {tab === 'home' && <div className="space-y-4"><HeroPromoCarousel areaName={previewPlace.areaName} onBookPickup={() => setTab('request')} /><TodayScrapRatesPreview onViewAll={() => setTab('rates')} /><OurApproachSection /></div>}
-      {tab === 'rates' && <ScrapRatesScreen areaName={previewPlace.areaName} onBookPickup={() => setTab('request')} />}
+  return <div className="customer-screen flex flex-col min-h-0"><TopAppBar />
+    <main id="main-content" className={`customer-main ${tab === 'request' || tab === 'rates' ? 'p-0' : 'px-4 py-4'}`}>
+      {tab === 'home' && <div className="space-y-4"><HeroPromoCarousel onBookPickup={() => setTab('request')} /><TodayScrapRatesPreview onViewAll={() => { setCatalogTarget(null); setTab('rates'); }} onSelectProduct={(productId, categoryId) => { setCatalogTarget({ productId, categoryId }); setTab('rates'); }} /><OurApproachSection /></div>}
+      {tab === 'rates' && <ScrapRatesScreen areaName={previewPlace.areaName} initialCategoryId={catalogTarget?.categoryId} initialProductId={catalogTarget?.productId} onBookPickup={() => setTab('request')} />}
       {tab === 'pickups' && <MyPickupsScreen onOpenPickupDetails={() => {}} onRequestNewPickup={() => setTab('request')} />}
-      {tab === 'profile' && <ProfileScreen onEditName={() => change('personalize')} onLogout={() => change('login')} />}
+      {tab === 'profile' && <ProfileScreen onLogout={() => change('login')} />}
       {tab === 'request' && <BookingWizardModal onClose={() => setTab('home')} onGoToPickups={() => setTab('pickups')} onGoToHome={() => setTab('home')} />}
-    </main><BottomNavbar activeTab={tab} onTabChange={setTab} /></div>;
+    </main>{tab !== 'request' && <BottomNavbar activeTab={tab} onTabChange={setTab} />}</div>;
 }
 export function CustomerUiPreview() {
   const [ready, setReady] = useState(false), [screen, setScreen] = useState('app');

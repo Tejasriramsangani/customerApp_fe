@@ -1,14 +1,13 @@
 "use client";
 
+import { LocationScreenHeader } from "./LocationScreenHeader";
 import { Button } from "../ui";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowLeft,
-  Crosshair,
+  Search,
   Loader2,
   MapPin,
-  Check,
 } from "lucide-react";
 import { hasPincode, resolveGoogleAddress } from "../../lib/geo-client";
 import type { LocationData } from "../../context/LocationContext";
@@ -20,7 +19,9 @@ import {
 } from "../../lib/google-maps";
 import { useLocationAccess } from "./useLocationAccess";
 import styles from './LocationViewport.module.css';
+import gpsStyles from './MapPinPicker.module.css';
 import { locationDiagnosticsEnabled, traceLocation } from '../../lib/location-diagnostics';
+import { CurrentLocationIcon } from "./CurrentLocationIcon";
 
 export interface PinnedPlace {
   areaName: string;
@@ -100,7 +101,7 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
       placeRef.current = null;
       setResolving(true);
       setPlace(null);
-      setRetryPoint([lat, lng]);
+      setRetryPoint(null);
       setError("");
       let resolved: LocationData | null = null;
       let lookupError = '';
@@ -133,10 +134,12 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
         };
         placeRef.current = next;
         setPlace(next);
-      } else
+      } else {
+        setRetryPoint([lat, lng]);
         setError(
           lookupError || "We could not resolve a complete address here. Retry, move the map, or search nearby.",
         );
+      }
     },
     [],
   );
@@ -368,19 +371,25 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
     }
   }, [mapReady, recenter, lookup]);
   useEffect(() => {
-    if (!mapReady || !origin || !window.google || !mapRef.current) return;
+    if (!active || !mapReady || !origin || !window.google || !mapRef.current ||
+        !validCoordinates(origin.latitude, origin.longitude) || !Number.isFinite(origin.accuracy) || origin.accuracy < 0) return;
     const maps = window.google.maps,
       map = mapRef.current;
-    const circle = new maps.Circle({
-      map,
-      center: { lat: origin.latitude, lng: origin.longitude },
-      radius: Math.max(4, Math.min(origin.accuracy, 100)),
-      fillColor: "#2563eb",
-      fillOpacity: 0.7,
-      strokeColor: "#fff",
-      strokeWeight: 2,
-      clickable: false,
-    });
+    // Pixel-sized decoration is independent of accuracy (which stays in the GPS fix).
+    const gps = new maps.OverlayView();
+    const marker = document.createElement("div");
+    marker.className = gpsStyles.gpsMarker;
+    marker.setAttribute("aria-hidden", "true");
+    const wave = document.createElement("span"); wave.className = gpsStyles.gpsWave;
+    const dot = document.createElement("span"); dot.className = gpsStyles.gpsDot;
+    marker.append(wave, dot);
+    gps.onAdd = () => { gps.getPanes()?.overlayLayer.appendChild(marker); };
+    gps.draw = () => {
+      const pixel = gps.getProjection().fromLatLngToDivPixel(new maps.LatLng(origin.latitude, origin.longitude));
+      if (pixel) { marker.style.left = pixel.x + "px"; marker.style.top = pixel.y + "px"; }
+    };
+    gps.onRemove = () => marker.remove();
+    gps.setMap(map);
     let line: GoogleOverlay | null = null;
     const update = () => {
       line?.setMap(null);
@@ -400,9 +409,10 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
             { lat: origin.latitude, lng: origin.longitude },
             { lat: point.lat(), lng: point.lng() },
           ],
-          strokeColor: "#1B5E3A",
+          strokeColor: "#4285F4",
           strokeWeight: 3,
-          strokeOpacity: 0.8,
+          strokeOpacity: 0,
+          icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: .9, strokeWeight: 3, scale: 2 }, offset: "0", repeat: "10px" }],
           geodesic: true,
           clickable: false,
         });
@@ -412,10 +422,10 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
     const listener = map.addListener("center_changed", update);
     return () => {
       listener.remove();
-      circle.setMap(null);
+      gps.setMap(null);
       line?.setMap(null);
     };
-  }, [mapReady, origin]);
+  }, [active, mapReady, origin]);
   const canConfirm =
     active && !!place && !resolving && !moving && !mapError && mapReady;
   const handleConfirm = () => {
@@ -443,27 +453,8 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
       role="dialog"
       aria-label="Set pickup location on map"
     >
-      <div className="shrink-0 px-4 pb-3 border-b border-slate-100 bg-white"
-        style={{ paddingTop: 'calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))' }}>
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            onClick={onClose}
-            className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"
-            aria-label="Back"
-          >
-            <ArrowLeft className="w-4.5 h-4.5" />
-          </Button>
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 leading-tight">
-              Set pickup location
-            </h2>
-            <p className="text-[11px] text-slate-500">
-              Move the map so the pin is on your doorstep
-            </p>
-          </div>
-        </div>
-      </div>
+      <LocationScreenHeader title="Set pickup location" onBack={onClose} safeArea />
+      {onSearch && <div className="px-5 py-3"><button type="button" onClick={onSearch} className="w-full min-h-12 px-4 rounded-[13px] border border-slate-200 bg-white text-sm text-slate-600 flex items-center gap-3"><Search className="w-5 h-5 text-brand" aria-hidden="true" />Search an area or address</button></div>}
 
       <div className="relative flex-1 min-h-0 isolate">
         <div ref={containerRef} className="absolute inset-0 z-0" />
@@ -500,12 +491,10 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
           type="button"
           onClick={handleLocateMe}
           disabled={access.locating}
-          className="absolute right-3 bottom-10 z-[500] px-4 py-3 rounded-full bg-white shadow-lg border border-slate-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+          className="absolute left-1/2 -translate-x-1/2 bottom-5 z-[500] px-4 py-3 rounded-full bg-white shadow-sm border border-slate-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
           aria-label="Current Location"
         >
-          <Crosshair
-            className={`w-5 h-5 text-brand ${access.locating ? "animate-spin" : ""}`}
-          />
+          <CurrentLocationIcon />
           <span className="text-xs font-bold text-brand">
             {access.locating ? "Locating…" : "Current Location"}
           </span>
@@ -513,7 +502,7 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
       </div>
 
       <div className={`shrink-0 max-h-[45%] overflow-y-auto px-4 pt-3 bg-white border-t border-slate-100 space-y-3 ${styles.bottom}`}>
-        {access.error && (
+        {access.error && !access.error.startsWith("Your device returned an approximate location.") && (
           <p role="status" className="text-xs text-amber-800">
             {access.error}
           </p>
@@ -545,19 +534,16 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
                 <p className="text-[11px] text-slate-600 mt-0.5">
                   {place.formattedAddress}
                 </p>
-                <p className="data-value text-[11px] text-slate-400 mt-0.5 font-mono">
-                  {place.latitude.toFixed(5)}, {place.longitude.toFixed(5)}
-                </p>
               </div>
             </div>
           ) : (
             <p className="text-xs font-semibold text-amber-700">{error}</p>
           )}
         </div>
-        {!place && !resolving && retryPoint && (
+        {!place && !resolving && !moving && !mapError && !!error && retryPoint && (
           <Button
             variant="secondary"
-            onClick={() => void lookup(...retryPoint, true)}
+            onClick={() => { const center = mapRef.current?.getCenter(); void lookup(...(center ? [center.lat(), center.lng()] as [number, number] : retryPoint), true); }}
           >
             Retry address lookup
           </Button>
@@ -566,10 +552,9 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
           type="button"
           onClick={handleConfirm}
           disabled={!canConfirm}
-          className="w-full py-3.5 rounded-2xl bg-brand text-white text-sm font-bold flex items-center justify-center gap-2 disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer"
+          className="w-full min-h-12 py-3 rounded-[14px] bg-brand text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer"
         >
-          <Check className="w-4 h-4" />
-          Confirm &amp; Proceed
+          Confirm Location
         </Button>
       </div>
       {detectionFailed && !access.dialog && (

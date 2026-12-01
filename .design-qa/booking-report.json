@@ -1,0 +1,114 @@
+{
+  "checks": [
+    {
+      "width": 320,
+      "noOverflow": true,
+      "heading": "Schedule Pickup",
+      "vehicleHeights": [
+        70,
+        70
+      ],
+      "footerVisible": true,
+      "sections": [
+        "Size of Scrap",
+        "Select Categories",
+        "Estimated Weight",
+        "Address",
+        "Date",
+        "Time"
+      ]
+    },
+    {
+      "width": 360,
+      "noOverflow": true,
+      "heading": "Schedule Pickup",
+      "vehicleHeights": [
+        70,
+        70
+      ],
+      "footerVisible": true,
+      "sections": [
+        "Size of Scrap",
+        "Select Categories",
+        "Estimated Weight",
+        "Address",
+        "Date",
+        "Time"
+      ]
+    },
+    {
+      "width": 375,
+      "noOverflow": true,
+      "heading": "Schedule Pickup",
+      "vehicleHeights": [
+        70,
+        70
+      ],
+      "footerVisible": true,
+      "sections": [
+        "Size of Scrap",
+        "Select Categories",
+        "Estimated Weight",
+        "Address",
+        "Date",
+        "Time"
+      ]
+    },
+    {
+      "width": 390,
+      "noOverflow": true,
+      "heading": "Schedule Pickup",
+      "vehicleHeights": [
+        70,
+        70
+      ],
+      "footerVisible": true,
+      "sections": [
+        "Size of Scrap",
+        "Select Categories",
+        "Estimated Weight",
+        "Address",
+        "Date",
+        "Time"
+      ]
+    },
+    {
+      "width": 430,
+      "noOverflow": true,
+      "heading": "Schedule Pickup",
+      "vehicleHeights": [
+        70,
+        70
+      ],
+      "footerVisible": true,
+      "sections": [
+        "Size of Scrap",
+        "Select Categories",
+        "Estimated Weight",
+        "Address",
+        "Date",
+        "Time"
+      ]
+    },
+    {
+      "width": 768,
+      "noOverflow": true,
+      "heading": "Schedule Pickup",
+      "vehicleHeights": [
+        70,
+        70
+      ],
+      "footerVisible": true,
+      "sections": [
+        "Size of Scrap",
+        "Select Categories",
+        "Estimated Weight",
+        "Address",
+        "Date",
+        "Time"
+      ]
+    }
+  ],
+  "validation": "Please select at least one scrap category.",
+  "materials": false
+}

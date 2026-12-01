@@ -5,9 +5,9 @@ import { motion } from 'framer-motion';
 import Image from 'next/image';
 import { Button } from '../ui';
 import styles from './LocationPermissionScreen.module.css';
-import { useLocation, LocationData } from '../../context/LocationContext';
+import { LocationData } from '../../context/LocationContext';
 import { LocationBottomSheetModal } from './LocationBottomSheetModal';
-import { isCompleteBookingAddress } from '../../lib/booking-helpers';
+import { useAuth } from '../../context/AuthContext';
 
 interface LocationPermissionScreenProps {
   onLocationConfirmed: (location: LocationData) => void;
@@ -16,30 +16,15 @@ interface LocationPermissionScreenProps {
 export const LocationPermissionScreen: React.FC<LocationPermissionScreenProps> = ({
   onLocationConfirmed,
 }) => {
-  const { requestCurrentLocation } = useLocation();
+  const { isAuthenticated } = useAuth();
   const [isManualSheetOpen, setIsManualSheetOpen] = useState(false);
-  const [isLocating, setIsLocating] = useState(false);
+  const [requestCurrentLocationOnOpen, setRequestCurrentLocationOnOpen] = useState(false);
   const [sheetHint, setSheetHint] = useState('');
 
-  const handleAllowLocation = async () => {
-    if (isLocating) return;
-    setIsLocating(true);
-    try {
-      const detected = await requestCurrentLocation();
-      if (detected && isCompleteBookingAddress(detected)) {
-        onLocationConfirmed(detected);
-      } else {
-        setSheetHint(detected
-          ? 'We found your position but could not work out the address. Please pick your locality.'
-          : 'Location access is unavailable. Please enter your location manually.');
-        setIsManualSheetOpen(true);
-      }
-    } catch {
-      setSheetHint('We could not detect your location. Please enter it manually.');
-      setIsManualSheetOpen(true);
-    } finally {
-      setIsLocating(false);
-    }
+  const handleAllowLocation = () => {
+    setSheetHint('');
+    setRequestCurrentLocationOnOpen(true);
+    setIsManualSheetOpen(true);
   };
 
   const handleManualSelection = (selectedLoc: LocationData) => {
@@ -65,19 +50,21 @@ export const LocationPermissionScreen: React.FC<LocationPermissionScreenProps> =
       </motion.div>
 
       <footer className={styles.actions}>
-        <Button type="button" onClick={handleAllowLocation} disabled={isLocating} aria-busy={isLocating} className={styles.allow}>
-          <span role="status">{isLocating ? 'Detecting your location...' : 'Allow Current Location'}</span>
+        <Button type="button" onClick={handleAllowLocation} className={styles.allow}>
+          <span>Allow Current Location</span>
         </Button>
-        <Button type="button" onClick={() => { setSheetHint(''); setIsManualSheetOpen(true); }} className={styles.manual}>
+        <Button type="button" onClick={() => { setSheetHint(''); setRequestCurrentLocationOnOpen(false); setIsManualSheetOpen(true); }} className={styles.manual}>
           <span>Enter Location Manually</span>
         </Button>
       </footer>
 
       <LocationBottomSheetModal
         isOpen={isManualSheetOpen}
-        onClose={() => setIsManualSheetOpen(false)}
+        onClose={() => { setIsManualSheetOpen(false); setRequestCurrentLocationOnOpen(false); }}
         onSelectLocation={handleManualSelection}
         initialHint={sheetHint}
+        mode={isAuthenticated ? "account" : "preLogin"}
+        requestCurrentLocationOnOpen={requestCurrentLocationOnOpen}
       />
     </section>
   );

@@ -1,8 +1,10 @@
 # ASLI KAATA Customer App — Mobile Build Guide
 
 ## Backend Configuration
-- **API Base URL:** `http://52.64.91.185:4000/api/v1`
-- **Socket.IO URL:** `http://52.64.91.185:4000`
+- **Production API Base URL:** `https://api.aslikaata.in/api/v1`
+- **Production Socket.IO origin:** `https://api.aslikaata.in` (Socket.IO negotiates secure WebSocket over HTTPS)
+- **Local development API:** `http://localhost:4000/api/v1`
+- **Local development Socket.IO origin:** `http://localhost:4000`
 - **Platform:** Next.js 16 → Capacitor 8 → Android APK
 
 ---
@@ -50,11 +52,12 @@ npm run android:open
 
 ## Environment Variables
 
-`.env.local` (already created):
+Local Android debug builds use ADB reverse; production builds always use the HTTPS domain:
 ```
-NEXT_PUBLIC_API_URL=http://52.64.91.185:4000/api/v1
-NEXT_PUBLIC_SOCKET_URL=http://52.64.91.185:4000
+adb reverse tcp:4000 tcp:4000
+npm run build:app:local
 ```
+For a production Android release bundle, run `npm run build:app`; it pins the HTTPS API and Socket.IO URLs and rejects insecure or mismatched endpoints.
 
 ---
 
@@ -103,8 +106,9 @@ Splash ──► Onboarding (5 slides) ──► Location Gate ──► Login �
 
 | Problem | Fix |
 |---------|-----|
-| API calls fail on device | Verify `network_security_config.xml` has the backend IP; check `usesCleartextTraffic="true"` in `AndroidManifest.xml` |
-| Socket.IO disconnects | Confirm `NEXT_PUBLIC_SOCKET_URL` matches backend exactly |
+| Local debug API calls fail on device | Run `adb reverse tcp:4000 tcp:4000`, then rebuild with `npm run build:app:local` |
+| Production API calls fail | Confirm the release build uses `https://api.aslikaata.in/api/v1` and the backend CORS allowlist includes the app origin |
+| Socket.IO disconnects | Confirm the configured origin is `https://api.aslikaata.in` in production or `http://localhost:4000` for local debug |
 | White screen on launch | Check `out/` directory was created by `next build`; ensure `webDir: "out"` in `capacitor.config.ts` |
 | Font not loading | Google Fonts need internet; `display: "swap"` falls back to system font during load |
 | GPS not working | In Android Studio, ensure `ACCESS_FINE_LOCATION` permission in `AndroidManifest.xml` |

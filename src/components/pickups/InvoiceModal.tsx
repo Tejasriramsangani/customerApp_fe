@@ -9,10 +9,7 @@ import {
   CheckCircle2,
   ShieldCheck,
   Scale,
-  IndianRupee,
-  Calendar,
   MapPin,
-  Sparkles,
 } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { apiClient } from '../../lib/api-client';
@@ -43,6 +40,36 @@ export interface InvoiceDetails {
   pdfUrl?: string | null;
 }
 
+interface PaymentEvidence {
+  payoutStatus?: string;
+  method?: string | null;
+}
+
+interface InvoiceApiItem {
+  productName: string;
+  grossWeightGrams: number;
+  wastageGrams?: number;
+  netWeightGrams: number;
+  ratePerKgSnapshot?: number;
+  amount: number;
+}
+
+interface InvoiceApiResponse {
+  invoiceNumber?: string;
+  issuedAt?: string;
+  customerName?: string;
+  customerPhone?: string;
+  address?: string;
+  lineItems?: InvoiceApiItem[];
+  grossWeightGrams?: number;
+  netWeightGrams?: number;
+  totalAmount?: number;
+  settlementDetails?: { type?: 'CASH' | 'UPI' | 'DONATE' };
+  executiveName?: string;
+  executiveCode?: string;
+  pdfUrl?: string | null;
+}
+
 interface InvoiceModalProps {
   isOpen: boolean;
   pickupId: string;
@@ -57,6 +84,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   onClose,
 }) => {
   const [invoice, setInvoice] = useState<InvoiceDetails | null>(null);
+  const [paymentEvidence, setPaymentEvidence] = useState<PaymentEvidence | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -71,7 +99,12 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
     const fetchInvoice = async () => {
       setIsLoading(true);
       try {
-        const res = await apiClient.get(`/pickups/${pickupId}/invoice`);
+        setPaymentEvidence(null);
+        const [res, paymentResult] = await Promise.all([
+          apiClient.get<InvoiceApiResponse>(`/pickups/${pickupId}/invoice`),
+          apiClient.get<PaymentEvidence>(`/customer/pickups/${pickupId}/payment-status`),
+        ]);
+        if (paymentResult.success && paymentResult.data) setPaymentEvidence(paymentResult.data);
         if (res.success && res.data) {
           const inv = res.data;
           setInvoice({
@@ -81,7 +114,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             customerName: inv.customerName || '—',
             customerPhone: inv.customerPhone || '—',
             address: inv.address || '—',
-            items: inv.lineItems?.map((li: any) => ({
+            items: inv.lineItems?.map((li) => ({
               productName: li.productName,
               grossWeightKg: li.grossWeightGrams / 1000,
               wastageKg: (li.wastageGrams || 0) / 1000,
@@ -113,6 +146,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   if (!isOpen) return null;
 
   const totalRupees = invoice ? (invoice.totalAmountPaise / 100).toFixed(2) : '0.00';
+  const paymentConfirmed = paymentEvidence?.payoutStatus === 'CONFIRMED';
+  const paymentPending = paymentEvidence?.payoutStatus === 'PENDING_CONFIRMATION';
 
   const handleDownload = () => {
     if (invoice?.pdfUrl) {
@@ -193,12 +228,12 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               <CheckCircle2 className="w-5 h-5 text-emerald-600 stroke-[2.5]" />
               <div>
                 <p className="text-xs font-medium text-emerald-950 uppercase tracking-wider">
-                  Payment Settled
+                  {paymentConfirmed ? 'Payment Received' : paymentPending ? 'Payment Pending' : paymentEvidence?.payoutStatus === 'REVERSED' ? 'Payment Reversed' : 'Payment Status Unconfirmed'}
                 </p>
                 <p className="text-[11px] text-emerald-800 font-medium">
-                  {invoice?.settlementMethod === 'UPI'
-                    ? 'Transferred directly via UPI'
-                    : 'Paid in cash at doorstep'}
+                  {paymentConfirmed
+                    ? paymentEvidence?.method === 'CASH' ? 'Cash payment recorded at doorstep' : 'Confirmed electronic payment'
+                    : paymentPending ? 'Electronic payout awaiting confirmation' : paymentEvidence?.payoutStatus === 'REVERSED' ? 'Payout reversed; contact support' : 'Invoice is not proof of payment'}
                 </p>
               </div>
             </div>
@@ -280,7 +315,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             <div className="pt-2 border-t border-emerald-600/60 flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-300">
-                  Total Amount Paid to Customer
+                  {paymentConfirmed ? 'Total Amount Paid to Customer' : 'Amount Payable to Customer'}
                 </p>
                 <p className="data-value text-xl font-bold tracking-tight text-white mt-0.5">
                   ₹ {totalRupees}

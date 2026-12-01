@@ -1,0 +1,17 @@
+.footer {
+  padding: 28px 6px 28px;
+}
+
+.signature {
+  margin: 0;
+  color: #b5bab7;
+  font-family: Manrope, var(--font-body), sans-serif;
+  font-size: clamp(34px, 8.8vw, 38px);
+  font-weight: 800;
+  line-height: 1.17;
+  text-align: left;
+}
+
+.signature span {
+  display: block;
+}

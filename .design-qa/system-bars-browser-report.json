@@ -1,0 +1,434 @@
+[
+  {
+    "width": 320,
+    "height": 568,
+    "screen": "app",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 568,
+    "viewport": 568
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "screen": "login",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 568,
+    "viewport": 568
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "screen": "otp",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 568,
+    "viewport": 568
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "screen": "personalize",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 568,
+    "viewport": 568
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "screen": "onboarding",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 568,
+    "viewport": 568
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "screen": "address",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 568,
+    "viewport": 568
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "screen": "app",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 640,
+    "viewport": 640
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "screen": "login",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 640,
+    "viewport": 640
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "screen": "otp",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 640,
+    "viewport": 640
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "screen": "personalize",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 640,
+    "viewport": 640
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "screen": "onboarding",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 640,
+    "viewport": 640
+  },
+  {
+    "width": 360,
+    "height": 640,
+    "screen": "address",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 640,
+    "viewport": 640
+  },
+  {
+    "width": 375,
+    "height": 667,
+    "screen": "app",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 667,
+    "viewport": 667
+  },
+  {
+    "width": 375,
+    "height": 667,
+    "screen": "login",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 667,
+    "viewport": 667
+  },
+  {
+    "width": 375,
+    "height": 667,
+    "screen": "otp",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 667,
+    "viewport": 667
+  },
+  {
+    "width": 375,
+    "height": 667,
+    "screen": "personalize",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 667,
+    "viewport": 667
+  },
+  {
+    "width": 375,
+    "height": 667,
+    "screen": "onboarding",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 667,
+    "viewport": 667
+  },
+  {
+    "width": 375,
+    "height": 667,
+    "screen": "address",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 667,
+    "viewport": 667
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "app",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 844,
+    "viewport": 844
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "login",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 844,
+    "viewport": 844
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "otp",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 844,
+    "viewport": 844
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "personalize",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 844,
+    "viewport": 844
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "onboarding",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 844,
+    "viewport": 844
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "screen": "address",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 844,
+    "viewport": 844
+  },
+  {
+    "width": 430,
+    "height": 932,
+    "screen": "app",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 932,
+    "viewport": 932
+  },
+  {
+    "width": 430,
+    "height": 932,
+    "screen": "login",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 932,
+    "viewport": 932
+  },
+  {
+    "width": 430,
+    "height": 932,
+    "screen": "otp",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 932,
+    "viewport": 932
+  },
+  {
+    "width": 430,
+    "height": 932,
+    "screen": "personalize",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 932,
+    "viewport": 932
+  },
+  {
+    "width": 430,
+    "height": 932,
+    "screen": "onboarding",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 932,
+    "viewport": 932
+  },
+  {
+    "width": 430,
+    "height": 932,
+    "screen": "address",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 932,
+    "viewport": 932
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "screen": "app",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 1024,
+    "viewport": 1024
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "screen": "login",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 1024,
+    "viewport": 1024
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "screen": "otp",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 1024,
+    "viewport": 1024
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "screen": "personalize",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 1024,
+    "viewport": 1024
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "screen": "onboarding",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 1024,
+    "viewport": 1024
+  },
+  {
+    "width": 768,
+    "height": 1024,
+    "screen": "address",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 1024,
+    "viewport": 1024
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "screen": "app",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 720,
+    "viewport": 768
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "screen": "login",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 720,
+    "viewport": 768
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "screen": "otp",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 720,
+    "viewport": 768
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "screen": "personalize",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 720,
+    "viewport": 768
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "screen": "onboarding",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 720,
+    "viewport": 768
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "screen": "address",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 720,
+    "viewport": 768
+  },
+  {
+    "width": 360,
+    "height": 350,
+    "screen": "app",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 350,
+    "viewport": 350
+  },
+  {
+    "width": 360,
+    "height": 350,
+    "screen": "login",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 350,
+    "viewport": 350
+  },
+  {
+    "width": 360,
+    "height": 350,
+    "screen": "otp",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 350,
+    "viewport": 350
+  },
+  {
+    "width": 360,
+    "height": 350,
+    "screen": "personalize",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 350,
+    "viewport": 350
+  },
+  {
+    "width": 360,
+    "height": 350,
+    "screen": "onboarding",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 350,
+    "viewport": 350
+  },
+  {
+    "width": 360,
+    "height": 350,
+    "screen": "address",
+    "noOverflow": true,
+    "inaccessible": [],
+    "shellHeight": 350,
+    "viewport": 350
+  }
+]

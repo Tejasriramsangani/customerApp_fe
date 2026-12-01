@@ -1,0 +1,29 @@
+{
+  "padding": [
+    "44px",
+    "8px",
+    "24px",
+    "12px"
+  ],
+  "shell": {
+    "x": 12,
+    "y": 44,
+    "width": 370,
+    "height": 776,
+    "top": 44,
+    "right": 382,
+    "bottom": 820,
+    "left": 12
+  },
+  "overlay": {
+    "x": 12,
+    "y": 44,
+    "width": 370,
+    "height": 776,
+    "top": 44,
+    "right": 382,
+    "bottom": 820,
+    "left": 12
+  },
+  "fixedOverlayContained": true
+}

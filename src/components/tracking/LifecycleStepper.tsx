@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Check } from 'lucide-react';
+import { CalendarCheck2, Check, ClipboardCheck, UserCheck } from 'lucide-react';
 
 export type PickupLifecycleStatus =
   | 'REQUESTED'
@@ -19,93 +19,61 @@ export type PickupLifecycleStatus =
   | 'CANCELLED'
   | 'FAILED';
 
-interface LifecycleStepperProps {
-  status: PickupLifecycleStatus | string;
-}
+const PRE_ASSIGNMENT_STAGES = new Set(['REQUESTED', 'SCHEDULED']);
 
-interface StepNode {
-  step: number;
-  label: string;
-}
+const MILESTONES = [
+  { key: 'REQUESTED', label: 'Requested', Icon: ClipboardCheck },
+  { key: 'SCHEDULED', label: 'Scheduled', Icon: CalendarCheck2 },
+  { key: 'ASSIGNED', label: 'Assigned', Icon: UserCheck },
+] as const;
 
-const STEPS: StepNode[] = [
-  { step: 1, label: 'Placed' },
-  { step: 2, label: 'Scheduled' },
-  { step: 3, label: 'Employee Assigned' },
-];
+export const LifecycleStepper: React.FC<{ status: PickupLifecycleStatus | string }> = ({ status }) => {
+  // Automatically remove progress indicator once employee is assigned or pickup is terminal
+  if (!PRE_ASSIGNMENT_STAGES.has(status)) return null;
 
-export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({ status }) => {
-  // Determine normalized stage: 1 = Placed, 2 = Scheduled, 3 = Assigned+
-  let activeStep = 1;
-  if (status === 'SCHEDULED') {
-    activeStep = 2;
-  } else if (
-    status === 'ASSIGNED' ||
-    status === 'ON_THE_WAY' ||
-    status === 'ARRIVED' ||
-    status === 'VERIFIED' ||
-    status === 'IN_PROGRESS' ||
-    status === 'MEASURED' ||
-    status === 'SUMMARY_READY' ||
-    status === 'CUSTOMER_CONFIRMED' ||
-    status === 'SETTLED' ||
-    status === 'COMPLETED'
-  ) {
-    activeStep = 3;
-  }
+  const activeIndex = status === 'SCHEDULED' ? 1 : 0;
 
   return (
-    <div className="w-full bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 mb-4">
-      <div className="relative flex items-center justify-between px-3">
-        {/* Connecting Lines Behind Circles */}
-        <div className="absolute top-4 left-7 right-7 h-[2px] bg-slate-200 z-0">
-          <div
-            className="h-full bg-brand transition-all duration-500 ease-in-out"
-            style={{
-              width:
-                activeStep === 1
-                  ? '0%'
-                  : activeStep === 2
-                  ? '50%'
-                  : '100%',
-            }}
-          />
-        </div>
-
-        {/* 3 Step Nodes */}
-        {STEPS.map((s) => {
-          const isDone = activeStep > s.step;
-          const isCurrent = activeStep === s.step;
+    <div className="w-full rounded-2xl border border-[#DCE7DF] bg-[#FEFEFE] px-4 py-3" aria-label="Pickup progress">
+      <div className="flex items-center justify-between gap-2">
+        {MILESTONES.map((m, idx) => {
+          const isDone = idx < activeIndex;
+          const isCurrent = idx === activeIndex;
+          const Icon = m.Icon;
 
           return (
-            <div
-              key={s.step}
-              className="relative z-10 flex flex-col items-center flex-1"
-            >
-              <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-300 shadow-xs ${
-                  isDone
-                    ? 'bg-brand text-white border-2 border-brand'
-                    : isCurrent
-                    ? 'bg-brand text-white border-2 border-brand ring-4 ring-emerald-100'
-                    : 'bg-white text-slate-400 border-2 border-slate-300'
-                }`}
-              >
-                {isDone ? (
-                  <Check className="w-4 h-4 stroke-[3]" />
-                ) : (
-                  <span>{s.step}</span>
-                )}
+            <React.Fragment key={m.key}>
+              <div className="flex flex-col items-center gap-1 min-w-0">
+                <div
+                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+                    isDone
+                      ? 'bg-[#1B5E3A] text-white'
+                      : isCurrent
+                        ? 'bg-[#1B5E3A] text-white ring-4 ring-[#EAF4EC]'
+                        : 'bg-[#F6F8F6] text-[#74847A] border border-[#DCE7DF]'
+                  }`}
+                >
+                  {isDone ? <Check className="w-4 h-4 stroke-[2.5]" /> : <Icon className="w-4 h-4" />}
+                </div>
+                <span
+                  className={`text-[11px] font-bold truncate ${
+                    isDone || isCurrent ? 'text-[#202B24]' : 'text-[#74847A]'
+                  }`}
+                >
+                  {m.label}
+                </span>
               </div>
 
-              <span
-                className={`mt-2 text-center text-[11px] leading-tight font-semibold tracking-tight transition-colors ${
-                  isCurrent || isDone ? 'text-slate-900 font-bold' : 'text-slate-400'
-                }`}
-              >
-                {s.label}
-              </span>
-            </div>
+              {idx < MILESTONES.length - 1 && (
+                <div className="flex-1 h-0.5 rounded-full bg-[#DCE7DF] -mt-4 overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      idx < activeIndex ? 'w-full bg-[#1B5E3A]' : 'w-0'
+                    }`}
+                  />
+                </div>
+              )}
+            </React.Fragment>
           );
         })}
       </div>

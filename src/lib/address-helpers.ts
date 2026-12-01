@@ -68,5 +68,17 @@ export function addressToLocation(address: SavedAddress): LocationData {
     longitude: lng != null ? Number(lng) : undefined,
     source: 'manual',
     addressId: addressIdOf(address),
+    addressLabel: address.label === 'HOME' || address.label === 'WORK' || address.labelName?.trim()
+      ? addressTitle(address) : undefined,
   };
+}
+
+/** Display-only summary; stored data and selection payload remain complete. */
+export function addressSummary(address: SavedAddress): string {
+  const parts = addressLine(address).split(',').map(p => p.trim()).filter(Boolean);
+  const unique = parts.filter((part, i) => parts.findIndex(p => p.toLowerCase() === part.toLowerCase()) === i);
+  for (const value of [address.city, address.state, address.pincode]) {
+    if (value && !unique.join(', ').toLowerCase().includes(value.toLowerCase())) unique.push(value);
+  }
+  return unique.join(', ');
 }

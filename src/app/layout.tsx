@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { MotionPreferences } from "../components/ui/MotionPreferences";
 import { MobileViewport } from "../components/layout/MobileViewport";
+import { DevicePreviewShell } from "../components/layout/DevicePreviewShell";
+import { DevelopmentErrorDetails } from "../components/layout/DevelopmentErrorDetails";
+import { AppVersionGuard } from "../components/common/AppVersionGuard";
 
 export const metadata: Metadata = {
   title: "ASLI KAATA - Real Weight. Real Value.",
@@ -21,7 +24,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  viewportFit: "cover",         // Respect notch / edge-to-edge on iOS & Android
+  // Capacitor reserves the actual system bars outside the WebView.
+  viewportFit: "contain",
   interactiveWidget: "resizes-content",
   themeColor: "#1B5E3A",
 };
@@ -36,15 +40,10 @@ export default function RootLayout({
       {/* Browser extensions can add body attributes before React hydrates (e.g. ColorZilla). */}
       <body suppressHydrationWarning className="min-h-full bg-slate-950 text-slate-900 antialiased selection:bg-emerald-600 selection:text-white">
         <MotionPreferences>
+        <AppVersionGuard />
         <MobileViewport />
-        {/*
-          Keep the customer experience phone-sized, including in desktop browsers.
-        */}
-        <div className="customer-preview w-full bg-canvas flex items-start justify-center p-0">
-          <div id="customer-mobile-shell" className="customer-mobile-shell w-full max-w-[430px] bg-canvas shadow-lg relative flex flex-col">
-            {children}
-          </div>
-        </div>
+        {process.env.NODE_ENV === 'development' && <DevelopmentErrorDetails />}
+        <DevicePreviewShell>{children}</DevicePreviewShell>
               </MotionPreferences>
       </body>
     </html>

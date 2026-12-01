@@ -3,7 +3,26 @@
 import { Button } from '../ui';
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Loader2, Plus, X } from 'lucide-react';
-import { UploadConfig, loadUploadConfig, uploadPhoto } from '../../lib/photo-upload';
+import { apiClient, getApiErrorMessage } from '../../lib/api-client';
+
+interface UploadConfig {
+  enabled: boolean;
+  maxPhotos: number;
+  maxMb: number;
+}
+
+async function loadUploadConfig(): Promise<UploadConfig | null> {
+  try {
+    const res = await apiClient.get<UploadConfig>('/uploads/config');
+    return res.success && res.data ? res.data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function uploadPhoto(_file: File, _maxMb: number): Promise<string> {
+  throw new Error(getApiErrorMessage('Use CustomerScrapPhotosSection for pickup photo uploads.'));
+}
 
 interface ScrapPhotoUploaderProps {
   urls: string[];

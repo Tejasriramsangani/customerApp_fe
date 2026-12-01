@@ -34,6 +34,11 @@ export function isValidMongoId(id?: string | null): boolean {
   return !!id && /^[0-9a-fA-F]{24}$/.test(id);
 }
 
+/** Omit productIds when no individual products were chosen so category-only legacy bookings remain valid. */
+export function optionalProductIdsPayload(productIds: string[]): { productIds?: string[] } {
+  return productIds.length ? { productIds: [...productIds] } : {};
+}
+
 export function isCompleteBookingAddress(location: {
   formattedAddress?: string;
   city?: string;

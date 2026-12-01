@@ -21,6 +21,8 @@ export interface LocationData {
   source?: 'gps' | 'manual';
   /** Existing saved-address identifier; never replace it with a new record on selection. */
   addressId?: string;
+  /** Saved-address display label, when this location was selected from the address book. */
+  addressLabel?: string;
 }
 
 interface RequestLocationOptions {
@@ -102,28 +104,20 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
       });
     }
 
-    // Already allowed GPS earlier: quietly note where the customer is now (unless they chose a locality by hand).
-    let cancelled = false;
-    if (saved.source !== 'manual' && localStorage.getItem('aslikaata_location_set') === 'true') {
-      try {
-        navigator.permissions
-          ?.query({ name: 'geolocation' as PermissionName })
-          .then((status) => {
-            if (!cancelled && status.state === 'granted') void requestCurrentLocation();
-          })
-          .catch(() => undefined);
-      } catch {
-        /* permissions API not available: skip the refresh */
-      }
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [commit, requestCurrentLocation]);
+    // Restore the confirmed location as-is. Authentication and app restart must
+    // not silently replace it with a new GPS fix or trigger another permission flow.
+    return undefined;
+  }, [commit]);
 
   const setLocation = useCallback(
     (newLoc: Partial<LocationData>) => {
-      commit({ ...locationRef.current, ...newLoc });
+      const changesAddress = newLoc.areaName !== undefined ||
+        newLoc.formattedAddress !== undefined || newLoc.addressId !== undefined;
+      commit({
+        ...locationRef.current,
+        ...newLoc,
+        addressLabel: changesAddress ? newLoc.addressLabel : newLoc.addressLabel ?? locationRef.current.addressLabel,
+      });
     },
     [commit],
   );

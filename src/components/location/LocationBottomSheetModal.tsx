@@ -8,6 +8,8 @@ interface LocationBottomSheetModalProps {
   onClose: () => void;
   onSelectLocation?: (location: LocationData) => void;
   initialHint?: string;
+  mode?: "preLogin" | "account";
+  requestCurrentLocationOnOpen?: boolean;
 }
 
 /** Retains existing entry points while presenting one shared full-screen location flow. */

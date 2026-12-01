@@ -1,18 +1,15 @@
 "use client";
 
 import { Button, DialogSurface } from '../ui';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Briefcase, Home, MapPin, Plus, X, Loader2, Check, Star } from 'lucide-react';
-import { apiClient } from '../../lib/api-client';
+import { Plus, X } from 'lucide-react';
+import { SavedAddressList } from '../location/SavedAddressList';
+import { useSavedAddresses } from '../location/useSavedAddresses';
 import {
   MAX_SAVED_ADDRESSES,
   SavedAddress,
-  AddressLabel,
   addressIdOf,
-  addressLine,
-  addressTitle,
-  fetchSavedAddresses,
   nextAddressLabel,
 } from '../../lib/address-helpers';
 import { isCompleteBookingAddress } from '../../lib/booking-helpers';
@@ -24,61 +21,30 @@ interface PickupAddressSelectorProps {
   selectedId?: string;
   /** Called whenever the chosen address changes, including the automatic first choice. */
   onSelect: (address: SavedAddress) => void;
+  /** Booking owns the add flow so it replaces its selector rather than stacking dialogs. */
+  onAddNew?: () => void;
 }
 
-const ICONS: Record<AddressLabel, typeof Home> = { HOME: Home, WORK: Briefcase, OTHER: MapPin };
 
-/**
- * Where should we pick it up? The customer's saved addresses (Home / Work / Other, primary first) to tap,
- * a "make primary" shortcut, and "Add new address". The primary one is selected by default, and a single
- * address is automatically primary.
- */
-export const PickupAddressSelector: React.FC<PickupAddressSelectorProps> = ({ selectedId, onSelect }) => {
+/** Shared saved-address presentation with the existing booking default selection. */
+export const PickupAddressSelector: React.FC<PickupAddressSelectorProps> = ({ selectedId, onSelect, onAddNew }) => {
   const { location } = useLocation();
-  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { addresses, loading, error, refresh } = useSavedAddresses();
   const [adding, setAdding] = useState(false);
-  const [busyId, setBusyId] = useState('');
-  const [error, setError] = useState('');
 
   const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
   const selectedRef = useRef(selectedId);
-  selectedRef.current = selectedId;
+  useEffect(() => { onSelectRef.current = onSelect; selectedRef.current = selectedId; }, [onSelect, selectedId]);
 
-  /** Reload the list, then make sure one valid address is selected (`prefer` wins, then the current choice, then primary). */
-  const refresh = useCallback(async (prefer?: string, forceEmit = false) => {
-    const list = await fetchSavedAddresses();
-    setAddresses(list);
-    setLoading(false);
-    if (list.length === 0) return;
-
-    const byId = (id?: string) => (id ? list.find((a) => addressIdOf(a) === id) : undefined);
-    const chosen = byId(prefer) || byId(selectedRef.current) || list.find((a) => a.isDefault) || list[0];
-    if (forceEmit || addressIdOf(chosen) !== selectedRef.current) onSelectRef.current(chosen);
-  }, []);
-
+  // Preserve the existing booking default choice without changing primary metadata.
   useEffect(() => {
-    void refresh(undefined, true);
-  }, [refresh]);
-
-  const makePrimary = async (address: SavedAddress) => {
-    const id = addressIdOf(address);
-    setBusyId(id);
-    setError('');
-    try {
-      const res = await apiClient.put(`/customer/addresses/${id}/primary`);
-      if (!res.success) setError('Could not change the primary address. Please try again.');
-    } catch {
-      setError('Could not change the primary address. Please try again.');
-    }
-    setBusyId('');
-    await refresh(selectedRef.current);
-  };
-
+    if (onAddNew) return;
+    if (!addresses.length) return;
+    const chosen = addresses.find(a => addressIdOf(a) === selectedRef.current) || addresses.find(a => a.isDefault) || addresses[0];
+    onSelectRef.current(chosen);
+  }, [addresses, onAddNew]);
   const handleSaved = async (saved: SavedAddress) => {
-    setAdding(false);
-    await refresh(addressIdOf(saved), true);
+    setAdding(false); onSelectRef.current(saved); await refresh();
   };
 
   // The customer's current location, if it is a complete address, saves them retyping it for a first address.
@@ -103,8 +69,11 @@ export const PickupAddressSelector: React.FC<PickupAddressSelectorProps> = ({ se
     );
   }
 
+  if (error && !addresses.length) return <div role="alert" className="text-sm text-rose-700"><p>{error}</p><Button onClick={() => void refresh()}>Retry saved addresses</Button></div>;
+
   // First address: no choice to make yet, just name it and save.
   if (addresses.length === 0) {
+    if (onAddNew) return <Button type="button" onClick={onAddNew} className="w-full min-h-11 text-brand">+ Add New Address</Button>;
     return (
       <div className="space-y-2">
         <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pickup address</h3>
@@ -125,7 +94,7 @@ export const PickupAddressSelector: React.FC<PickupAddressSelectorProps> = ({ se
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      {!onAddNew && <div className="flex items-center justify-between">
         <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pickup address</h3>
         {canAdd && (
           <Button
@@ -137,80 +106,10 @@ export const PickupAddressSelector: React.FC<PickupAddressSelectorProps> = ({ se
             Add new address
           </Button>
         )}
-      </div>
+      </div>}
 
-      <div className="space-y-2" role="radiogroup" aria-label="Pickup address">
-        {addresses.map((address) => {
-          const id = addressIdOf(address);
-          const selected = id === selectedId;
-          const Icon = ICONS[address.label || 'OTHER'];
-          return (
-            <div
-              key={id}
-              role="radio"
-              aria-checked={selected}
-              tabIndex={0}
-              onClick={() => onSelect(address)}
-              onKeyDown={(e) => {
-                if (e.target !== e.currentTarget) return;
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelect(address);
-                }
-              }}
-              className={`rounded-2xl border-2 p-3 flex items-start gap-3 cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${
-                selected ? 'border-brand bg-emerald-50 ring-2 ring-brand/10' : 'border-slate-200 bg-white hover:border-slate-300'
-              }`}
-            >
-              <span
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  selected ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                <Icon className="w-4.5 h-4.5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-bold text-slate-900">{addressTitle(address)}</span>
-                  {address.isDefault && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
-                      <Star className="w-2.5 h-2.5 fill-current" />
-                      Primary
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-600 mt-0.5 leading-snug line-clamp-2">{addressLine(address)}</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  {address.city} - {address.pincode}
-                  {address.landmark ? ` · Near ${address.landmark}` : ''}
-                </p>
-                {!address.isDefault && (
-                  <Button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void makePrimary(address);
-                    }}
-                    disabled={busyId === id}
-                    className="mt-1.5 text-[11px] font-bold text-emerald-800 hover:underline cursor-pointer disabled:opacity-60 inline-flex items-center gap-1"
-                  >
-                    {busyId === id && <Loader2 className="w-3 h-3 animate-spin" />}
-                    Make primary
-                  </Button>
-                )}
-              </div>
-              <span
-                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1 ${
-                  selected ? 'border-brand bg-brand text-white' : 'border-slate-300'
-                }`}
-                aria-hidden="true"
-              >
-                {selected && <Check className="w-3 h-3 stroke-[3]" />}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      <SavedAddressList addresses={addresses} selectedId={selectedId} onSelect={onSelect} />
+      {onAddNew && canAdd && <Button type="button" onClick={onAddNew} className="flex w-full min-h-11 items-center justify-center gap-1 text-brand text-sm font-semibold"><Plus className="w-4 h-4" />Add New Address</Button>}
 
       {!canAdd && (
         <p className="text-[11px] text-slate-400">

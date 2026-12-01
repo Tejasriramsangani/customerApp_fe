@@ -16,6 +16,7 @@ import {
   Heart,
 } from 'lucide-react';
 import { usePickupBooking } from '../../context/PickupBookingContext';
+import { CatalogImage } from '../common/CatalogImage';
 import { apiClient, getApiErrorMessage } from '../../lib/api-client';
 import {
   SavedAddress,
@@ -24,13 +25,14 @@ import {
   addressTitle,
   fetchSavedAddresses,
 } from '../../lib/address-helpers';
-import { isValidMongoId, resolveSlotForRouteDay } from '../../lib/booking-helpers';
+import { isValidMongoId, optionalProductIdsPayload, resolveSlotForRouteDay } from '../../lib/booking-helpers';
 import { ScrapPhotoUploader } from './ScrapPhotoUploader';
+import { formatPaiseRate } from '../../lib/rate-formatter';
 
 interface ReviewRequestStepProps {
   onBack: () => void;
   onEditStep: (stepNumber: 1 | 2 | 3) => void;
-  onSuccess: (confirmedData: any) => void;
+  onSuccess: (confirmedData: unknown) => void;
 }
 
 export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
@@ -44,12 +46,24 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
     weightRanges,
     timeSlots,
     setPaymentPreference,
+    setUpiId,
+    setDonationRecipientId,
     setRemarks,
     setPhotoUrls,
     setSlot,
   } = usePickupBooking();
   const [address, setAddress] = useState<SavedAddress | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [donationRecipients, setDonationRecipients] = useState<Array<{ _id: string; name: string }>>([]);
+
+  useEffect(() => {
+    if (state.paymentPreference !== 'DONATE') return;
+    let cancelled = false;
+    void apiClient.getDonationRecipients<Array<{ _id: string; name: string }>>().then((response) => {
+      if (!cancelled && response.success && Array.isArray(response.data)) setDonationRecipients(response.data);
+    });
+    return () => { cancelled = true; };
+  }, [state.paymentPreference]);
 
   // The address chosen on the previous step, shown here so it can be checked before booking.
   useEffect(() => {
@@ -68,6 +82,17 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
   );
 
   const selectedWeight = weightRanges.find((w) => w.id === state.selectedWeightRangeId);
+  const selectedProducts = selectedCategories.flatMap((category) => category.products)
+    .filter((product) => state.selectedProductIds.includes(product.id));
+  const selectedKgRates = selectedProducts
+    .filter((product) => product.unit === 'KG' && Number.isSafeInteger(product.ratePerKgPaise) && product.ratePerKgPaise > 0)
+    .map((product) => product.ratePerKgPaise);
+  const estimatedValue = selectedWeight && selectedKgRates.length
+    ? {
+        minimumPaise: Math.round((selectedWeight.minKg * 1000) * Math.min(...selectedKgRates) / 1000),
+        maximumPaise: Math.round((selectedWeight.maxKg * 1000) * Math.max(...selectedKgRates) / 1000),
+      }
+    : null;
 
   const selectedSlot =
     timeSlots.find((s) => s.id === state.selectedSlotId) ||
@@ -91,6 +116,16 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
     const finalAddressId = state.addressId || '';
     if (!isValidMongoId(finalAddressId)) {
       setErrorMessage('Choose a pickup address first: tap Edit on the address card.');
+      setIsLoading(false);
+      return;
+    }
+    if (state.paymentPreference === 'UPI' && !/^[a-zA-Z0-9.\-_]{2,64}@[a-zA-Z0-9]{2,64}$/.test(state.upiId?.trim() || '')) {
+      setErrorMessage('Enter a valid UPI ID before requesting pickup.');
+      setIsLoading(false);
+      return;
+    }
+    if (state.paymentPreference === 'DONATE' && !donationRecipients.some((recipient) => recipient._id === state.donationRecipientId)) {
+      setErrorMessage('Select an available donation recipient before requesting pickup.');
       setIsLoading(false);
       return;
     }
@@ -126,7 +161,10 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
       timeSlotId: finalSlotId,
       estimatedWeightRangeId: finalWeightRangeId,
       categoryIds: finalCategoryIds,
+      ...optionalProductIdsPayload(state.selectedProductIds),
       settlementPreference: state.paymentPreference,
+      upiId: state.paymentPreference === 'UPI' ? state.upiId?.trim() : undefined,
+      donationRecipientId: state.paymentPreference === 'DONATE' ? state.donationRecipientId : undefined,
       remarks: state.remarks?.trim() || undefined,
       photoUrls: state.photoUrls && state.photoUrls.length > 0 ? state.photoUrls : undefined,
     };
@@ -141,9 +179,9 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
           getApiErrorMessage(res.error, 'Failed to submit pickup request. Please try again.'),
         );
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMessage(
-        err.message || 'Network error while booking pickup. Please check your connection.',
+        err instanceof Error ? err.message : 'Network error while booking pickup. Please check your connection.',
       );
     } finally {
       setIsLoading(false);
@@ -202,6 +240,34 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
           </Button>
         </div>
 
+        {selectedProducts.length > 0 && (
+          <div className="p-4 rounded-3xl bg-emerald-50/70 border border-emerald-100">
+            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">Selected products & current rates</span>
+            <div className="mt-2 space-y-1.5">
+              {selectedProducts.map((product) => (
+                <div key={product.id} className="flex items-center justify-between gap-3 text-xs">
+                  <span className="min-w-0 truncate font-semibold text-slate-800">{product.name}</span>
+                  <span className="shrink-0 font-semibold text-emerald-800">
+                    {product.pricingModel === 'FIXED_PER_KG'
+                      ? `${formatPaiseRate(product.ratePerKgPaise)}/kg`
+                      : product.pricingModel === 'FIXED_PER_PIECE'
+                        ? `${formatPaiseRate(product.ratePerPiecePaise || 0)}/piece`
+                        : `${formatPaiseRate(product.minimumPerPiecePaise || 0)}–${formatPaiseRate(product.maximumPerPiecePaise || 0)}/piece`}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {estimatedValue && (
+              <p className="mt-3 border-t border-emerald-100 pt-2 text-xs font-bold text-emerald-900">
+                Estimated value: {formatPaiseRate(estimatedValue.minimumPaise)}–{formatPaiseRate(estimatedValue.maximumPaise)}
+              </p>
+            )}
+            <p className="mt-1 text-[10px] leading-relaxed text-slate-600">
+              Estimate uses the selected weight range and the lowest/highest selected KG rates. Final value is based on the materials and quantities actually collected; published rates may change before pickup.
+            </p>
+          </div>
+        )}
+
         <div className="p-4 rounded-3xl bg-white border border-slate-200/90 shadow-xs flex items-start justify-between">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-2xl bg-amber-50 text-gold flex items-center justify-center shrink-0 mt-0.5">
@@ -215,9 +281,18 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
                 {selectedCategories.map((c) => (
                   <span
                     key={c.id}
-                    className="text-[11px] font-extrabold text-brand bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200"
+                    className="inline-flex items-center gap-1 text-[11px] font-extrabold text-brand bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200"
                   >
-                    {c.emoji} {c.name}
+                    <CatalogImage
+                      src={c.iconUrl}
+                      alt=""
+                      fallbackEmoji={c.emoji}
+                      width={14}
+                      height={14}
+                      className="w-3.5 h-3.5 inline-flex items-center justify-center shrink-0"
+                      emojiClassName="text-xs"
+                    />
+                    <span>{c.name}</span>
                   </span>
                 ))}
               </div>
@@ -289,7 +364,7 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
           <div className="flex items-center gap-2 mb-2.5">
             <Banknote className="w-4 h-4 text-emerald-800" />
             <span className="text-xs font-extrabold text-slate-900">
-              Payment Method (Received on pickup)
+              Payment Method
             </span>
           </div>
 
@@ -314,7 +389,7 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
                   : 'border-slate-200 bg-white text-slate-600'
               }`}
             >
-              UPI
+              Online UPI
             </Button>
             <Button
               type="button"
@@ -329,6 +404,21 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
               Donate
             </Button>
           </div>
+          {state.paymentPreference === 'UPI' && (
+            <label className="mt-3 block text-xs font-semibold text-slate-800">
+              Your UPI ID
+              <input required autoComplete="off" value={state.upiId || ''} onChange={(event) => setUpiId(event.target.value)} placeholder="name@upi" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+            </label>
+          )}
+          {state.paymentPreference === 'DONATE' && (
+            <label className="mt-3 block text-xs font-semibold text-slate-800">
+              Donation recipient
+              <select required value={state.donationRecipientId || ''} onChange={(event) => setDonationRecipientId(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm">
+                <option value="">Select a recipient</option>
+                {donationRecipients.map((recipient) => <option key={recipient._id} value={recipient._id}>{recipient.name}</option>)}
+              </select>
+            </label>
+          )}
         </div>
 
         <div className="p-4 rounded-3xl bg-white border border-slate-200/90 shadow-xs">

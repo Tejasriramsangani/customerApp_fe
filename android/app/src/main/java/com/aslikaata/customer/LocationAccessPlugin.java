@@ -27,6 +27,12 @@ import com.getcapacitor.annotation.PermissionCallback;
     @Permission(alias = "fine", strings = { Manifest.permission.ACCESS_FINE_LOCATION })
 })
 public class LocationAccessPlugin extends Plugin {
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        notifyListeners("resume", new JSObject());
+    }
+
     private Runnable cancelPosition;
     private PluginCall positionCall;
     private JSObject currentStatus() {

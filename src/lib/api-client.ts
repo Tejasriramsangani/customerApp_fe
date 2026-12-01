@@ -4,7 +4,49 @@
  * and real-time backend server health & downtime detection.
  */
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+const LOCAL_API_URL = 'http://localhost:4000/api/v1';
+const LOCAL_SOCKET_URL = 'http://localhost:4000';
+const PRODUCTION_API_URL = 'https://api.aslikaata.in/api/v1';
+
+function normalizeApiBaseUrl(value: string): string {
+  const base = value.trim().replace(/\/+$/, '').replace(/(?:\/api\/v1)+$/i, '');
+  return `${base}/api/v1`;
+}
+
+const CONFIGURED_API_URL = normalizeApiBaseUrl(
+  process.env.NEXT_PUBLIC_API_URL ||
+    (process.env.NODE_ENV === 'development' ? LOCAL_API_URL : PRODUCTION_API_URL),
+);
+type CapacitorWindow = Window & { Capacitor?: { isNativePlatform?: () => boolean } };
+const isNativeCapacitorApp = () => {
+  if (typeof window === 'undefined') return false;
+  const capacitor = (window as CapacitorWindow).Capacitor;
+  return capacitor?.isNativePlatform?.() ?? window.location?.protocol === 'capacitor:';
+};
+const getApiBaseUrl = () => {
+  if (
+    process.env.NODE_ENV === 'development' &&
+    typeof window !== 'undefined' &&
+    !isNativeCapacitorApp() &&
+    ['localhost', '127.0.0.1', '::1'].includes(window.location?.hostname || '')
+  ) {
+    return LOCAL_API_URL;
+  }
+  return CONFIGURED_API_URL;
+};
+
+export const getSocketBaseUrl = () => {
+  if (
+    process.env.NODE_ENV === 'development' &&
+    typeof window !== 'undefined' &&
+    !isNativeCapacitorApp() &&
+    ['localhost', '127.0.0.1', '::1'].includes(window.location?.hostname || '')
+  ) {
+    return LOCAL_SOCKET_URL;
+  }
+  const configuredSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL?.trim();
+  return (configuredSocketUrl || getApiBaseUrl()).replace(/(?:\/api\/v1)?\/?$/i, '');
+};
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -56,7 +98,8 @@ class ApiClient {
 
   public async checkHealth(): Promise<boolean> {
     if (this.preview) return true;
-    const rootUrl = BASE_URL.replace(/\/api\/v1\/?$/, '');
+    const apiBaseUrl = getApiBaseUrl();
+    const rootUrl = apiBaseUrl.replace(/\/api\/v1\/?$/, '');
     try {
       const res = await fetch(`${rootUrl}/health`, { method: 'GET', cache: 'no-store' });
       if (res.ok) {
@@ -65,7 +108,7 @@ class ApiClient {
       }
     } catch {}
     try {
-      const catalog = await fetch(`${BASE_URL}/catalog`, { method: 'GET', cache: 'no-store' });
+      const catalog = await fetch(`${apiBaseUrl}/catalog`, { method: 'GET', cache: 'no-store' });
       if (catalog.ok) {
         this.notifyStatus(false);
         return true;
@@ -108,7 +151,7 @@ class ApiClient {
     if (!refreshToken) return null;
 
     try {
-      const res = await fetch(`${BASE_URL}/auth/refresh`, {
+        const res = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
@@ -136,7 +179,7 @@ class ApiClient {
     isRetry = false
   ): Promise<ApiResponse<T>> {
     if (this.preview) return this.preview(endpoint, options) as Promise<ApiResponse<T>>;
-    const url = endpoint.startsWith('http') ? endpoint : `${BASE_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+    const url = endpoint.startsWith('http') ? endpoint : `${getApiBaseUrl()}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
     const isLocationRequest = endpoint.startsWith('/geo/');
     
     const headers = new Headers(options.headers || {});
@@ -178,6 +221,10 @@ class ApiClient {
 
       if (data) {
         if (!response.ok && data.success) data.success = false;
+        if (response.ok && data.success && /^(POST|PUT|PATCH|DELETE)$/i.test(options.method || 'GET') &&
+            /^\/customer\/addresses(?:\/|$)/.test(endpoint) && typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('aslikaata:addresses-changed'));
+        }
         return data;
       } else {
         return {
@@ -210,6 +257,24 @@ class ApiClient {
 
   public get<T = any>(endpoint: string, headers?: HeadersInit) {
     return this.request<T>(endpoint, { method: 'GET', headers });
+  }
+
+  public async getBlob(endpoint: string, isRetry = false): Promise<Blob | null> {
+    if (this.preview) return null;
+    const url = `${getApiBaseUrl()}${endpoint}`;
+    const headers = new Headers();
+    const token = this.getAccessToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    try {
+      const response = await fetch(url, { method: 'GET', headers, cache: 'no-store' });
+      if (response.status === 401 && !isRetry) {
+        const newToken = await this.refreshAccessToken();
+        if (newToken) return this.getBlob(endpoint, true);
+      }
+      return response.ok ? await response.blob() : null;
+    } catch {
+      return null;
+    }
   }
 
   public post<T = any>(endpoint: string, body?: any, headers?: HeadersInit) {
@@ -275,14 +340,14 @@ class ApiClient {
   public saveMyLocation<T = any>(body: Record<string, unknown>) { return this.put<T>('/customer/location', body); }
   public getQr<T = any>(id: string) { return this.get<T>(`/customer/pickups/${id}/qr`); }
   /** The completion code the picker asks for at the end (shown in the app, not sent by SMS). */
-  public getClosingCode<T = any>(id: string) { return this.get<T>(`/customer/pickups/${id}/closing-code`); }
+  public getClosingCode<T = any>(id: string, customerAcknowledged: boolean) { return this.post<T>(`/customer/pickups/${id}/closing-code`, { customerAcknowledged }); }
   public getSummary<T = any>(id: string) { return this.get<T>(`/customer/pickups/${id}/summary`); }
   public approveSummary<T = any>(id: string, summaryHash: string) {
     return this.post<T>(`/customer/pickups/${id}/approve`, { summaryHash });
   }
   /** Issues a brand-new completion code; the previous one stops working. */
-  public resendClosingOtp<T = any>(id: string) {
-    return this.post<T>(`/customer/pickups/${id}/resend-closing-otp`);
+  public resendClosingOtp<T = any>(id: string, customerAcknowledged: boolean) {
+    return this.post<T>(`/customer/pickups/${id}/resend-closing-otp`, { customerAcknowledged });
   }
   public getDonationRecipients<T = any>() { return this.get<T>('/catalog/donation-recipients'); }
 }
