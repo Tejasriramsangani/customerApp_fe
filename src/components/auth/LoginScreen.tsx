@@ -10,10 +10,11 @@ interface LoginScreenProps {
     onBack?: () => void;
     initialMobileNumber?: string;
     focusMobileOnMount?: boolean;
+    sessionMessage?: string | null;
     /** devOtp is only present when the backend runs with SMS_PROVIDER=mock (no SMS is sent). */
     onOtpSent: (mobileNumber: string, devOtp?: string) => void;
 }
-export const LoginScreen: React.FC<LoginScreenProps> = ({ onOtpSent, initialMobileNumber = '', focusMobileOnMount = false }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({ onOtpSent, initialMobileNumber = '', focusMobileOnMount = false, sessionMessage }) => {
     const [mobileNumber, setMobileNumber] = useState(() => normalizeMobile(initialMobileNumber).replace(/^\+?91/, ''));
     const [isLoading, setIsLoading] = useState(false);
     const [isTransitioning, setIsTransitioning] = useState(false);
@@ -67,16 +68,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onOtpSent, initialMobi
     <div className={styles.loginTop}>
       <AuthIllustration kind="login"/>
       <div className={styles.loginBrand}>
-        <Image className={styles.loginLogo} src="/auth/Asli_Kaata_App_Logo_Model_2-Photoroom.png" alt="ASLI KAATA — Real Weight. Real Value." width={2171} height={724} priority />
+        <Image className={styles.loginLogo} src="/auth/Asli_Kaata_App_Logo_Model_2-Photoroom.webp" alt="ASLI KAATA — Real Weight. Real Value." width={2171} height={724} priority />
       </div>
     </div>
       <div className={styles.loginFormSection}><h1 id="login-heading">Log in or sign up</h1><p>Book scrap pickups and get fair value at your doorstep.</p>
     <form onSubmit={handleSendOtp} className={`${styles.form} ${styles.loginForm}`} autoComplete="off" data-np-autofill="off" data-lpignore="true"><label htmlFor="customer-mobile">Mobile number</label><div className={styles.inputShell}><span className={styles.country}>+91</span>
     <input ref={mobileInputRef} id="customer-mobile" name="customer-mobile" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} data-np-autofill="off" data-lpignore="true" data-1p-ignore data-bwignore value={mobileNumber} onChange={e => { const val = e.target.value.replace(/\D/g, ''); if (val.length <= 10)
         setMobileNumber(val); if (errorMessage)
-        setErrorMessage(null); }} placeholder="Enter mobile number" aria-invalid={!!errorMessage}/>
+      setErrorMessage(null); }} placeholder="Enter mobile number" aria-invalid={!!errorMessage}/>
     <Button type="button" className={styles.clear} aria-label="Clear mobile number" aria-hidden={!mobileNumber} tabIndex={mobileNumber ? 0 : -1} disabled={!mobileNumber} onClick={() => setMobileNumber('')}>&times;</Button></div>
-    {errorMessage && <p role="alert" className={styles.error}>{errorMessage}</p>}
+    {(errorMessage || sessionMessage) && <p role="alert" className={styles.error}>{errorMessage || sessionMessage}</p>}
     <Button type="submit" disabled={!isValidNumber || isLoading || isTransitioning} aria-busy={isLoading || isTransitioning} className={styles.primary}>{isLoading ? <><Loader2 size={18} className={styles.spinner}/> Sending Code...</> : <>Continue <ArrowRight size={20} aria-hidden="true"/></>}</Button>
     <p className={styles.legal}>By continuing, you agree to our <span>Terms &amp; Conditions</span> and <span>Privacy Policy</span>.</p></form></div>
     </section>);

@@ -69,15 +69,18 @@ export function AppVersionGuard() {
     };
 
     void checkVersion();
+    let active = true;
     let listenerHandle: { remove: () => void } | undefined;
     void win.Capacitor?.Plugins?.App?.addListener?.("appStateChange", (state) => {
       if (state.isActive) void checkVersion();
     }).then((handle) => {
-      listenerHandle = handle;
-    });
+      if (!active) void handle.remove();
+      else listenerHandle = handle;
+    }).catch(() => undefined);
 
     return () => {
-      listenerHandle?.remove();
+      active = false;
+      if (listenerHandle) void listenerHandle.remove();
     };
   }, []);
 

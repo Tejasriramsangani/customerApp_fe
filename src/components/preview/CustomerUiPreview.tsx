@@ -35,7 +35,7 @@ function Screens({ screen, change }: { screen: string; change: (screen: string) 
     <main id="main-content" className={`customer-main ${tab === 'request' || tab === 'rates' ? 'p-0' : 'px-4 py-4'}`}>
       {tab === 'home' && <div className="space-y-4"><HeroPromoCarousel onBookPickup={() => setTab('request')} /><TodayScrapRatesPreview onViewAll={() => { setCatalogTarget(null); setTab('rates'); }} onSelectProduct={(productId, categoryId) => { setCatalogTarget({ productId, categoryId }); setTab('rates'); }} /><OurApproachSection /></div>}
       {tab === 'rates' && <ScrapRatesScreen areaName={previewPlace.areaName} initialCategoryId={catalogTarget?.categoryId} initialProductId={catalogTarget?.productId} onBookPickup={() => setTab('request')} />}
-      {tab === 'pickups' && <MyPickupsScreen onOpenPickupDetails={() => {}} onRequestNewPickup={() => setTab('request')} />}
+      {tab === 'pickups' && <MyPickupsScreen pickups={[]} isLoading={false} onOpenPickupDetails={() => {}} onRequestNewPickup={() => setTab('request')} />}
       {tab === 'profile' && <ProfileScreen onLogout={() => change('login')} />}
       {tab === 'request' && <BookingWizardModal onClose={() => setTab('home')} onGoToPickups={() => setTab('pickups')} onGoToHome={() => setTab('home')} />}
     </main>{tab !== 'request' && <BottomNavbar activeTab={tab} onTabChange={setTab} />}</div>;

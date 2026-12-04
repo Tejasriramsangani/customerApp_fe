@@ -9,8 +9,18 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Generated build, preview, cache and QA-browser artifacts in this workspace.
+    ".next*/**",
+    ".design-qa/**",
     "out/**",
     "build/**",
+    "coverage/**",
+    "dist/**",
+    "android/app/build/**",
+    "android/app/src/main/assets/public/**",
+    "android/build/**",
+    "android/.gradle/**",
+    "*.tsbuildinfo",
     "next-env.d.ts",
   ]),
 ]);

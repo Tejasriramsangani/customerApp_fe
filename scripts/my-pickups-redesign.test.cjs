@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Node test runner */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,10 +9,12 @@ const readFe = (rel) => fs.readFileSync(path.join(feRoot, rel), 'utf8');
 
 test('MyPickupsScreen has dedicated centred header and no manual refresh button', () => {
   const src = readFe('src/components/pickups/MyPickupsScreen.tsx');
+  const app = readFe('src/app/page.tsx');
   assert.match(src, /My Pickups/);
   assert.doesNotMatch(src, /RefreshCw|handleRefresh|aria-label="Refresh"/);
-  assert.match(src, /visibilitychange/);
-  assert.match(src, /online/);
+  assert.match(app, /visibilitychange/);
+  assert.match(app, /addEventListener\('online'/);
+  assert.doesNotMatch(src, /visibilitychange|setInterval|socket\.io-client/);
   assert.match(src, /Active/);
   assert.match(src, /Completed/);
   assert.match(src, /Cancelled/);
@@ -47,7 +50,7 @@ test('SelectedCategoriesEditor and AdditionalInfoSection are strictly read-only'
 test('EmployeeContactCard hides vehicle info and uses circular 56px photo with courier fallback', () => {
   const empSrc = readFe('src/components/tracking/EmployeeContactCard.tsx');
   assert.match(empSrc, /Your pickup executive/);
-  assert.match(empSrc, /smiling-courier-green-avatar\.png/);
+  assert.match(empSrc, /smiling-courier-green-avatar\.webp/);
   assert.match(empSrc, /w-14 h-14/);
   assert.doesNotMatch(empSrc, /vehicleNumber|vehicleModel|vehicleType/);
 });

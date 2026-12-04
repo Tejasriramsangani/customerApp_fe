@@ -9,8 +9,9 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 test('SE-3 Customer App optional photo upload integration preserves non-blocking booking', () => {
   const successStep = read('src/components/booking/BookingSuccessStep.tsx');
   assert.match(successStep, /CustomerScrapPhotosSection/);
-  assert.match(successStep, /Go to Home/);
-  assert.match(successStep, /Go to My Pickups/);
+  assert.match(successStep, /variant="booking-success"/);
+  assert.match(successStep, /Go to Pickups/);
+  assert.match(successStep, /onGoToPickups\(saved\)/);
 
   const detailsScreen = read('src/components/tracking/PickupDetailsScreen.tsx');
   assert.match(detailsScreen, /CustomerScrapPhotosSection/);
@@ -18,7 +19,7 @@ test('SE-3 Customer App optional photo upload integration preserves non-blocking
 
 test('SE-3 CustomerScrapPhotosSection implements required customer-friendly copy, bottom sheet, preview, confirmation & lifecycle isolation', () => {
   const section = read('src/components/booking/CustomerScrapPhotosSection.tsx');
-  assert.match(section, /Add Scrap Photos/);
+  assert.match(section, /Add Scrap Images/);
   assert.match(section, /Optional/);
   assert.match(section, /Share photos of your scrap to help our team identify materials and prepare for your pickup\./);
   assert.match(section, /Add Photos/);

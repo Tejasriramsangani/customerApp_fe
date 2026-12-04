@@ -66,7 +66,7 @@
 .editMobile { min-width: 44px; min-height: 44px; background: transparent; color: var(--color-brand-green); }
 .otpFields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(5px, 2cqw, 8px); margin-top: 18px; }
 .otpFields input { width: 100%; min-width: 0; height: 48px; border: 1px solid #D8DEDA; border-radius: 10px; background: #FEFEFE; color: #173D2B; font-family: var(--font-heading); font-size: 19px; font-weight: 600; text-align: center; }
-.otpFields input:focus { outline: 2px solid var(--color-brand-green); outline-offset: 2px; }
+.otpFields input:focus-visible { outline: 2px solid var(--color-brand-green); outline-offset: 2px; box-shadow: none; }
 .otpFields input[data-filled='true'] { border-color: var(--color-brand-green); }
 .otpFields input[aria-invalid='true'] { border-color: var(--color-error, #b42318); }
 .resend { display: flex; justify-content: center; margin: 16px 0 2px; min-height: 38px; align-items: center; }

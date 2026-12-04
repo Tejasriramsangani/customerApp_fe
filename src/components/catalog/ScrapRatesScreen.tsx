@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PackageOpen, RefreshCw, Search, X } from 'lucide-react';
 import { Button, Skeleton } from '../ui';
 import { usePickupBooking } from '../../context/PickupBookingContext';
@@ -17,6 +17,7 @@ export interface ScrapRatesScreenProps {
   initialProductId?: string | null;
   /** Stable identity for one intentional Home selection; new object per tap. */
   navigationKey?: object | null;
+  onNavigationIntentConsumed?: (key: object | string) => void;
   /** Retained for legacy callers; product cards no longer navigate to booking. */
   onBookPickup?: (product?: { id: string; categoryId: string }) => void;
 }
@@ -41,7 +42,7 @@ interface CategoryPill {
 
 const SEARCH_MATERIALS = ['Copper', 'Iron', 'Newspapers', 'Aluminum', 'Plastic', 'Cardboard', 'Books', 'Clothes', 'Steel', 'Brass'] as const;
 
-export const ScrapRatesScreen: React.FC<ScrapRatesScreenProps> = ({ initialCategoryId, initialProductId, navigationKey, informational = false }) => {
+export const ScrapRatesScreen: React.FC<ScrapRatesScreenProps> = ({ initialCategoryId, initialProductId, navigationKey, onNavigationIntentConsumed, informational = false }) => {
   const {
     categories,
     isCatalogLoading,
@@ -114,11 +115,12 @@ export const ScrapRatesScreen: React.FC<ScrapRatesScreenProps> = ({ initialCateg
       }))
       .filter((group) => group.items.length > 0);
   }, [categoryPills, filteredRates]);
+  const hasNavigationTarget = filteredRates.some((item) => item.id === initialProductId);
 
   useEffect(() => {
     const targetKey = navigationKey ?? initialProductId ?? null;
     if (!initialProductId || !targetKey || consumedNavigationKey.current === targetKey || pendingNavigationKey.current === targetKey) return;
-    if (!filteredRates.some((item) => item.id === initialProductId)) return;
+    if (!hasNavigationTarget) return;
     let timer: number | undefined;
     let observer: IntersectionObserver | undefined;
     const frame = window.requestAnimationFrame(() => {
@@ -126,14 +128,18 @@ export const ScrapRatesScreen: React.FC<ScrapRatesScreenProps> = ({ initialCateg
       const catalog = document.getElementById('scrap-catalog-start');
       if (!card || !catalog) return;
       pendingNavigationKey.current = targetKey;
-      catalog.scrollTo({ top: card.offsetTop - catalog.offsetTop - (catalog.clientHeight - card.offsetHeight) / 2, behavior: 'smooth' });
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      catalog.scrollTo({ top: card.offsetTop - catalog.offsetTop - (catalog.clientHeight - card.offsetHeight) / 2, behavior: reducedMotion ? 'auto' : 'smooth' });
       observer = new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting || consumedNavigationKey.current === targetKey) return;
         observer?.disconnect();
         pendingNavigationKey.current = null;
         consumedNavigationKey.current = targetKey;
         setHighlightedProduct(initialProductId);
-        timer = window.setTimeout(() => setHighlightedProduct((current) => current === initialProductId ? null : current), 1000);
+        timer = window.setTimeout(() => {
+          setHighlightedProduct((current) => current === initialProductId ? null : current);
+          onNavigationIntentConsumed?.(targetKey);
+        }, reducedMotion ? 0 : 1000);
       }, { root: catalog, threshold: 0.5 });
       observer.observe(card);
     });
@@ -143,7 +149,7 @@ export const ScrapRatesScreen: React.FC<ScrapRatesScreenProps> = ({ initialCateg
       if (timer !== undefined) window.clearTimeout(timer);
       if (pendingNavigationKey.current === targetKey) pendingNavigationKey.current = null;
     };
-  }, [filteredRates, initialCategoryId, initialProductId, navigationKey]);
+  }, [hasNavigationTarget, initialCategoryId, initialProductId, navigationKey, onNavigationIntentConsumed]);
 
   const selectCategory = (categoryId: string) => {
     setActiveCategory(categoryId);
@@ -162,8 +168,14 @@ export const ScrapRatesScreen: React.FC<ScrapRatesScreenProps> = ({ initialCateg
     });
   };
 
-  const onCatalogScroll = (element: HTMLDivElement) => {
+  const onCatalogScroll = useCallback((element: HTMLElement) => {
     setCatalogScrolled(element.scrollTop > 2);
+    const atBottom = element.clientHeight > 0 && element.scrollHeight - element.scrollTop - element.clientHeight <= 4;
+    if (atBottom && groups.length) {
+      const lastCategory = groups[groups.length - 1].id;
+      setActiveCategory((current) => current === lastCategory ? current : lastCategory);
+      return;
+    }
     if (element.scrollTop <= 2) {
       setActiveCategory('all');
       return;
@@ -175,7 +187,33 @@ export const ScrapRatesScreen: React.FC<ScrapRatesScreenProps> = ({ initialCateg
       else if (section && section.offsetTop > element.scrollTop + 30) break;
     }
     setActiveCategory((current) => current === visibleCategory ? current : visibleCategory);
-  };
+  }, [groups]);
+
+  useEffect(() => {
+    const scroller = categoryScrollerRef.current;
+    if (!scroller) return;
+    const chip = Array.from(scroller.querySelectorAll<HTMLElement>('[data-category-id]'))
+      .find((item) => item.dataset.categoryId === activeCategory);
+    if (!chip) return;
+    const chipRect = chip.getBoundingClientRect();
+    const scrollerRect = scroller.getBoundingClientRect();
+    const chipLeft = chipRect.left - scrollerRect.left + scroller.scrollLeft;
+    const chipRight = chipLeft + chipRect.width;
+    const visibleLeft = scroller.scrollLeft;
+    const visibleRight = visibleLeft + scroller.clientWidth;
+    if (chipLeft >= visibleLeft + 4 && chipRight <= visibleRight - 4) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scroller.scrollTo({ left: Math.max(0, chipLeft - (scroller.clientWidth - chip.offsetWidth) / 2), behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [activeCategory, categoryPills]);
+
+  useEffect(() => {
+    const catalog = document.getElementById('scrap-catalog-start');
+    if (!catalog || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => onCatalogScroll(catalog));
+    observer.observe(catalog);
+    catalog.querySelectorAll('[data-category-section]').forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [onCatalogScroll, groups]);
 
   return (
     <section className={`${styles.screen} ${informational ? styles.embedded : ''}`} aria-labelledby={informational ? undefined : 'scrap-rates-heading'} aria-label={informational ? 'Current scrap rates' : undefined}>
@@ -233,6 +271,7 @@ export const ScrapRatesScreen: React.FC<ScrapRatesScreenProps> = ({ initialCateg
             <Button
               type="button"
               key={category.id}
+              data-category-id={category.id}
               aria-pressed={activeCategory === category.id}
               onClick={() => selectCategory(category.id)}
               className={`${styles.categoryChip} ${activeCategory === category.id ? styles.activeChip : ''}`}

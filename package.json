@@ -22,6 +22,7 @@
     "test:s3": "node --test scripts/scrap-catalog-s3.test.cjs"
   },
   "dependencies": {
+    "@aparajita/capacitor-secure-storage": "8.0.1",
     "@capacitor/android": "^8.6.0",
     "@capacitor/camera": "^8.2.7",
     "@capacitor/core": "^8.6.0",

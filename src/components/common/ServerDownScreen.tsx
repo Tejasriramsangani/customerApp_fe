@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from '../ui';
-import React, { useState, useEffect } from 'react';
-import { ServerOff, RefreshCw, WifiOff, PhoneCall, ShieldCheck, AlertTriangle } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { ServerOff, RefreshCw, WifiOff, PhoneCall, AlertTriangle } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
 interface ServerDownScreenProps {
@@ -20,23 +20,29 @@ export const ServerDownScreen: React.FC<ServerDownScreenProps> = ({
 }) => {
   const [countdown, setCountdown] = useState<number>(autoRetrySeconds);
   const [showDiagnostics, setShowDiagnostics] = useState<boolean>(false);
+  const retryRef = useRef(onRetry);
+
+  useEffect(() => { retryRef.current = onRetry; }, [onRetry]);
 
   // Auto-retry countdown
   useEffect(() => {
     if (isRetrying) return;
-    if (countdown <= 0) {
-      onRetry();
-      setCountdown(autoRetrySeconds);
-      return;
-    }
-    const timer = setInterval(() => {
-      setCountdown((prev) => prev - 1);
+    let remaining = autoRetrySeconds;
+    const timer = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        remaining = autoRetrySeconds;
+        setCountdown(autoRetrySeconds);
+        void Promise.resolve(retryRef.current()).catch(() => undefined);
+      } else {
+        setCountdown(remaining);
+      }
     }, 1000);
     return () => clearInterval(timer);
-  }, [countdown, isRetrying, onRetry, autoRetrySeconds]);
+  }, [isRetrying, autoRetrySeconds]);
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-gradient-to-b from-brand via-[var(--brand-dark)] to-[var(--brand-dark)] text-white flex flex-col justify-between p-6 select-none overflow-y-auto">
+    <div className="fixed inset-0 z-[9999] bg-gradient-to-b from-brand via-[var(--brand-dark)] to-[var(--brand-dark)] text-white flex flex-col justify-between p-6 overflow-y-auto">
       {/* Background Ambient Glow Circles */}
       <div className="absolute top-1/4 -left-20 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-1/4 -right-20 w-80 h-80 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />

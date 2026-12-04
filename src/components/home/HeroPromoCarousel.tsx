@@ -11,43 +11,43 @@ interface HeroPromoCarouselProps {
 
 const banners = [
   {
-    src: '/hero/your-time-your-pickup.png',
+    src: '/hero/your-time-your-pickup.webp',
     alt: 'Your Time. Your Pickup. Schedule a pickup at your convenience.',
     action: 'Schedule Pickup',
     cta: { left: 3.86, top: 63, width: 31.6, height: 7.9 },
   },
   {
-    src: '/hero/clear-the-clutter-create-value.png',
+    src: '/hero/clear-the-clutter-create-value.webp',
     alt: 'Clear the Clutter. Create Value. Turn everyday scrap into value.',
     action: 'Sell Your Scrap',
     cta: { left: 3.65, top: 59.8, width: 32.3, height: 8 },
   },
   {
-    src: '/hero/friendly-scrap-collection-service.png',
+    src: '/hero/friendly-scrap-collection-service.webp',
     alt: 'Friendly People. Reliable Service. Professional scrap collection at your doorstep.',
     action: 'Schedule Pickup',
     cta: { left: 3.65, top: 64, width: 32.3, height: 8.3 },
   },
   {
-    src: '/hero/every-gram-counts-at-your-doorstep.png',
+    src: '/hero/every-gram-counts-at-your-doorstep.webp',
     alt: 'Every Gram Counts. Accurate digital weighing at your doorstep.',
     action: 'Book a Pickup',
     cta: { left: 3.86, top: 64.37, width: 32, height: 8.34 },
   },
   {
-    src: '/hero/better-tomorrow-recycling-pickup.png',
+    src: '/hero/better-tomorrow-recycling-pickup.webp',
     alt: 'Your Scrap. A Better Tomorrow. Give recyclable materials a second life.',
     action: 'Start Recycling',
     cta: { left: 3.43, top: 59, width: 30.4, height: 7.9 },
   },
   {
-    src: '/hero/real-weight-real-value.png',
+    src: '/hero/real-weight-real-value.webp',
     alt: 'Real Weight. Real Value. Accurate weights and fair prices.',
     action: 'Schedule Pickup',
     cta: { left: 4, top: 62.1, width: 31.4, height: 7.7 },
   },
   {
-    src: '/hero/bulk-scrap-pickup-made-easy.png',
+    src: '/hero/bulk-scrap-pickup-made-easy.webp',
     alt: 'Got Scrap in Bulk? We’ve Got You. Convenient collection for businesses.',
     action: 'Book Bulk Pickup',
     cta: { left: 3.5, top: 59.7, width: 31.5, height: 7.8 },
@@ -129,7 +129,7 @@ export const HeroPromoCarousel: React.FC<HeroPromoCarouselProps> = ({ onBookPick
                   alt={banner.alt}
                   fill
                   preload={index === 0}
-                  sizes="100vw"
+                  sizes="(max-width: 480px) calc(100vw - 32px), 448px"
                   draggable={false}
                   className={styles.artwork}
                 />
@@ -158,6 +158,22 @@ export const HeroPromoCarousel: React.FC<HeroPromoCarouselProps> = ({ onBookPick
           ))}
         </div>
       </div>
+      {banners.length > 1 && (
+        <div className={styles.pagination} role="group" aria-label="Choose promotion">
+          {banners.map((banner, index) => (
+            <button
+              key={banner.src}
+              type="button"
+              className={styles.dotButton}
+              aria-label={`Show promotion ${index + 1} of ${banners.length}`}
+              aria-current={index === activeBanner ? 'true' : undefined}
+              onClick={() => setActiveBanner(index)}
+            >
+              <span className={`${styles.dot} ${index === activeBanner ? styles.activeDot : ''}`} />
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 };

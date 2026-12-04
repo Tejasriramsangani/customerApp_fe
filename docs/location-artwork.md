@@ -1,6 +1,6 @@
 # Location-access screen
 
-Project asset: `public/onboarding/location-pickup.png`.
+Project asset: `public/onboarding/location-pickup.webp`.
 
 Created with the built-in imagegen tool. The user's attached location-screen image was used as a scene/style reference. The actual application logo, heading, description and location actions are live UI; they are not baked into the illustration.
 

@@ -1,19 +1,22 @@
 "use client";
 
-import Image from 'next/image';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Bike,
+  CarFront,
+  Banknote,
   CalendarDays,
   Check,
   Clock3,
+  HeartHandshake,
   Layers3,
   Loader2,
   MapPin,
   Scale,
+  Smartphone,
   X,
 } from 'lucide-react';
 import { Button, DialogSurface } from '../ui';
@@ -28,7 +31,7 @@ import {
   addressToLocation,
   fetchSavedAddresses,
 } from '../../lib/address-helpers';
-import { buildNextSevenDates, isValidMongoId, optionalProductIdsPayload, resolveSlotForRouteDay } from '../../lib/booking-helpers';
+import { buildNextSevenDates, isValidMongoId, resolveSlotForRouteDay } from '../../lib/booking-helpers';
 import { PickupAddressSelector } from './PickupAddressSelector';
 import styles from './RequestPickupScreen.module.css';
 import { BookingRatesQuickView } from './BookingRatesQuickView';
@@ -63,7 +66,7 @@ interface AvailabilityPayload {
   };
 }
 
-type MissingField = 'size' | 'categories' | 'weight' | 'address' | 'date' | 'time';
+type MissingField = 'size' | 'categories' | 'weight' | 'address' | 'date' | 'time' | 'payment';
 
 const MIN_LEAD_MINUTES = 60;
 const localIso = (date: Date) =>
@@ -77,6 +80,7 @@ const missingMessage = (missing: MissingField[]) => {
     address: 'pickup address',
     date: 'pickup date',
     time: 'pickup time',
+    payment: 'valid payment details',
   };
   const values = missing.map((item) => labels[item]);
   if (values.length === 1) return `Please select a ${values[0]}.`;
@@ -89,7 +93,6 @@ export const RequestPickupScreen: React.FC<RequestPickupScreenProps> = ({
 }) => {
   const {
     state,
-    categories,
     scrapTypes,
     isScrapTypesLoading,
     scrapTypesError,
@@ -99,16 +102,20 @@ export const RequestPickupScreen: React.FC<RequestPickupScreenProps> = ({
     timeSlots,
     isCatalogLoading,
     catalogError,
-    catalogIsStale,
+    weightCatalogIsStale,
+    timeSlotsAreStale,
+    weightSelectionChangedNotice,
+    timeSlotChangedNotice,
     refreshCatalog,
     setPickupSize,
-    toggleCategory,
     toggleScrapType,
-    toggleProduct,
     setWeightRange,
     setAddressId,
     setDate,
     setSlot,
+    setPaymentPreference,
+    setUpiId,
+    setDonationRecipientId,
     loadDefaultPaymentPreference,
   } = usePickupBooking();
   useEffect(() => { void loadDefaultPaymentPreference(); }, [loadDefaultPaymentPreference]);
@@ -121,6 +128,11 @@ export const RequestPickupScreen: React.FC<RequestPickupScreenProps> = ({
   const [addressesLoading, setAddressesLoading] = useState(true);
   const [availableDates, setAvailableDates] = useState<AvailabilityDate[]>(buildNextSevenDates());
   const [availabilitySlots, setAvailabilitySlots] = useState<TimeSlotItem[] | null>(null);
+  const [donationRecipients, setDonationRecipients] = useState<Array<{ _id: string; name: string }>>([]);
+  const [donationRecipientsLoading, setDonationRecipientsLoading] = useState(false);
+  const [donationRecipientsError, setDonationRecipientsError] = useState('');
+  const donationRecipientsLoaded = useRef(false);
+  const donationRecipientsRequestPending = useRef(false);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilityError, setAvailabilityError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -134,8 +146,31 @@ export const RequestPickupScreen: React.FC<RequestPickupScreenProps> = ({
     address: null,
     date: null,
     time: null,
+    payment: null,
   });
   const availableSlots = availabilitySlots ?? timeSlots;
+
+  const loadDonationRecipients = useCallback(async () => {
+    if (donationRecipientsLoaded.current || donationRecipientsRequestPending.current) return;
+    donationRecipientsRequestPending.current = true;
+    setDonationRecipientsLoading(true);
+    setDonationRecipientsError('');
+    try {
+      const response = await apiClient.getDonationRecipients<Array<{ _id: string; name: string }>>();
+      if (response.success && Array.isArray(response.data)) {
+        setDonationRecipients(response.data);
+        donationRecipientsLoaded.current = response.data.length > 0;
+        if (!response.data.length) setDonationRecipientsError('No active donation recipients are currently available.');
+      } else {
+        setDonationRecipientsError(getApiErrorMessage(response.error, 'Donation options are unavailable. Try again.'));
+      }
+    } catch {
+      setDonationRecipientsError('Donation options are unavailable. Try again.');
+    } finally {
+      donationRecipientsRequestPending.current = false;
+      setDonationRecipientsLoading(false);
+    }
+  }, []);
 
   useEffect(() => { void refreshCatalog(true); }, [refreshCatalog]);
 
@@ -252,21 +287,46 @@ export const RequestPickupScreen: React.FC<RequestPickupScreenProps> = ({
     }
   };
 
+  const paymentValid = state.paymentPreference === 'CASH'
+    || (state.paymentPreference === 'UPI' && /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,64}$/.test((state.upiId || '').trim()))
+    || (state.paymentPreference === 'DONATE' && !donationRecipientsLoading && donationRecipients.some((recipient) => recipient._id === state.donationRecipientId));
+
   const validate = () => {
     const missing: MissingField[] = [];
     if (!state.pickupSize) missing.push('size');
     if (!(state.selectedScrapTypes ?? []).length) missing.push('categories');
-    if (!state.selectedWeightRangeId) missing.push('weight');
+    if (!state.selectedWeightRangeId || !weightRanges.some((range) =>
+      range.id === state.selectedWeightRangeId && range.revision === state.selectedWeightRangeRevision)) missing.push('weight');
     if (!isValidMongoId(state.addressId)) missing.push('address');
     if (!state.selectedDate) missing.push('date');
-    if (!isValidMongoId(state.selectedSlotId)) missing.push('time');
+    if (!isValidMongoId(state.selectedSlotId) || !availableSlots.some((slot) => slot.id === state.selectedSlotId)) missing.push('time');
+    if (!paymentValid) missing.push('payment');
     setValidationMessage(missing.includes('categories') ? 'Please select at least one scrap type.' : missing.length ? missingMessage(missing) : '');
     if (missing.length) {
       sectionRefs.current[missing[0]]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (missing[0] === 'payment' && state.paymentPreference === 'UPI') setValidationMessage('Enter a valid UPI ID to continue.');
+      if (missing[0] === 'payment' && state.paymentPreference === 'DONATE') setValidationMessage(donationRecipientsError || 'Select an available donation recipient to continue.');
       return false;
     }
     return true;
   };
+
+  const canSubmit = Boolean(
+    state.pickupSize
+    && (state.selectedScrapTypes ?? []).length
+    && state.selectedWeightRangeId
+    && weightRanges.some((range) => range.id === state.selectedWeightRangeId && range.revision === state.selectedWeightRangeRevision)
+    && isValidMongoId(state.addressId)
+    && selectedAddress
+    && availableDates.some((date) => date.iso === state.selectedDate)
+    && isValidMongoId(state.selectedSlotId)
+    && availableSlots.some((slot) => slot.id === state.selectedSlotId && isSlotBookable(state.selectedDate, slot.startTime))
+    && paymentValid
+    && !availabilityLoading
+    && !availabilityError
+    && !addressesLoading
+    && !submitting
+  );
 
   const submit = async () => {
     if (submissionPending.current || !validate() || submitting) return;
@@ -288,6 +348,7 @@ export const RequestPickupScreen: React.FC<RequestPickupScreenProps> = ({
         scheduledDate: state.selectedDate,
         timeSlotId: state.selectedSlotId,
         estimatedWeightRangeId: state.selectedWeightRangeId,
+        estimatedWeightRangeRevision: state.selectedWeightRangeRevision,
         selectedScrapTypes: sanitizedScrapTypes,
         settlementPreference: state.paymentPreference,
         upiId: state.paymentPreference === 'UPI' ? state.upiId?.trim() : undefined,
@@ -333,28 +394,20 @@ export const RequestPickupScreen: React.FC<RequestPickupScreenProps> = ({
 
         <section ref={(node) => { sectionRefs.current.size = node; }} className={styles.section}>
           <div className={styles.sectionHeading}><Bike aria-hidden /><div><h2>Pickup Size</h2><p>Choose a vehicle size for your scrap</p></div></div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className={styles.vehicleGrid}>
             <button
               type="button"
               aria-pressed={state.pickupSize === 'SMALL'}
               onClick={() => setPickupSize('SMALL')}
-              className={`relative flex items-center gap-3 p-3.5 rounded-2xl border text-left transition-all ${
-                state.pickupSize === 'SMALL'
-                  ? 'bg-[#E8F3EC] border-[#1B5E3A]'
-                  : 'bg-[#FEFEFE] border-[#E4E8E5] hover:border-[#1B5E3A]/40'
-              }`}
+              className={`${styles.vehicleCard} ${state.pickupSize === 'SMALL' ? styles.selected : ''}`}
             >
               {state.pickupSize === 'SMALL' && (
-                <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[#1B5E3A] text-white flex items-center justify-center" aria-hidden="true">
-                  <Check className="w-3 h-3" />
-                </span>
+                <span className={styles.selectionCheck} aria-hidden="true"><Check /></span>
               )}
-              <div className="w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-[#F5F6F5] flex items-center justify-center">
-                <Image src="/illustrations/small-pickup-scooty.jpg" alt="Small Pickup" width={64} height={64} className="w-full h-full object-contain" />
-              </div>
-              <div className="min-w-0 pr-5">
-                <strong className="block text-[15px] font-bold text-[#202B24]">Small Pickup</strong>
-                <small className="block text-[12px] text-[#5B7062] mt-0.5 leading-snug">For everyday household scrap.</small>
+              <span className={styles.smallVehicle} aria-hidden="true"><Bike /></span>
+              <div className={styles.vehicleCopy}>
+                <strong>Bike Pickup</strong>
+                <small>For everyday household scrap.</small>
               </div>
             </button>
 
@@ -362,23 +415,15 @@ export const RequestPickupScreen: React.FC<RequestPickupScreenProps> = ({
               type="button"
               aria-pressed={state.pickupSize === 'LARGE'}
               onClick={() => setPickupSize('LARGE')}
-              className={`relative flex items-center gap-3 p-3.5 rounded-2xl border text-left transition-all ${
-                state.pickupSize === 'LARGE'
-                  ? 'bg-[#E8F3EC] border-[#1B5E3A]'
-                  : 'bg-[#FEFEFE] border-[#E4E8E5] hover:border-[#1B5E3A]/40'
-              }`}
+              className={`${styles.vehicleCard} ${state.pickupSize === 'LARGE' ? styles.selected : ''}`}
             >
               {state.pickupSize === 'LARGE' && (
-                <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[#1B5E3A] text-white flex items-center justify-center" aria-hidden="true">
-                  <Check className="w-3 h-3" />
-                </span>
+                <span className={styles.selectionCheck} aria-hidden="true"><Check /></span>
               )}
-              <div className="w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-[#F5F6F5] flex items-center justify-center">
-                <Image src="/illustrations/large-pickup-auto.png" alt="Large Pickup" width={64} height={64} className="w-full h-full object-contain" />
-              </div>
-              <div className="min-w-0 pr-5">
-                <strong className="block text-[15px] font-bold text-[#202B24]">Large Pickup</strong>
-                <small className="block text-[12px] text-[#5B7062] mt-0.5 leading-snug">For bulky scrap and larger quantities.</small>
+              <span className={styles.largeVehicle} aria-hidden="true"><CarFront /></span>
+              <div className={styles.vehicleCopy}>
+                <strong>Auto Pickup</strong>
+                <small>For bigger scrap loads.</small>
               </div>
             </button>
           </div>
@@ -439,57 +484,33 @@ export const RequestPickupScreen: React.FC<RequestPickupScreenProps> = ({
 
         <section ref={(node) => { sectionRefs.current.weight = node; }} className={styles.section}>
           <div className={styles.sectionHeading}><Scale aria-hidden /><div><h2>Estimated Weight</h2><p>Approximately how much scrap do you have?</p></div></div>
-          {(() => {
-            const labels = ['0–10 kg', '10–20 kg', '20–30 kg', '30–50 kg', '50–200 kg', '200 kg & above'];
-            const mapped = labels.map((label, idx) => ({
-              label,
-              id: weightRanges[idx]?.id || label,
-            }));
-            return (
-              <div className="space-y-2">
-                <div className="grid grid-cols-4 gap-2">
-                  {mapped.slice(0, 4).map((range) => {
-                    const active = state.selectedWeightRangeId === range.id;
-                    return (
-                      <button
-                        key={range.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setWeightRange(range.id)}
-                        className={`h-10 px-2 rounded-xl border text-[12px] font-semibold whitespace-nowrap transition-all ${
-                          active
-                            ? 'bg-[#E8F3EC] border-[#1B5E3A] text-[#1B5E3A]'
-                            : 'bg-[#FEFEFE] border-[#E4E8E5] text-[#202B24]'
-                        }`}
-                      >
-                        {range.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex gap-2">
-                  {mapped.slice(4, 6).map((range) => {
-                    const active = state.selectedWeightRangeId === range.id;
-                    return (
-                      <button
-                        key={range.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setWeightRange(range.id)}
-                        className={`h-10 px-4 rounded-xl border text-[12px] font-semibold whitespace-nowrap transition-all ${
-                          active
-                            ? 'bg-[#E8F3EC] border-[#1B5E3A] text-[#1B5E3A]'
-                            : 'bg-[#FEFEFE] border-[#E4E8E5] text-[#202B24]'
-                        }`}
-                      >
-                        {range.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
+          {weightSelectionChangedNotice && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{weightSelectionChangedNotice}</p>}
+          {weightCatalogIsStale && weightRanges.length > 0 && <div role="status" className="flex items-center justify-between gap-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900"><span>Saved weight options may be out of date.</span><button type="button" onClick={() => void refreshCatalog(true)} className="font-bold underline">Retry</button></div>}
+          {weightRanges.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {weightRanges.map((range) => {
+                const active = state.selectedWeightRangeId === range.id;
+                return <button
+                  key={range.id}
+                  type="button"
+                  data-weight-range-id={range.id}
+                  data-weight-range-revision={range.revision}
+                  aria-pressed={active}
+                  onClick={() => setWeightRange(range.id)}
+                  className={`min-h-10 rounded-xl border px-3 py-2 text-[12px] font-semibold transition-all ${active
+                    ? 'bg-[#E8F3EC] border-[#1B5E3A] text-[#1B5E3A]'
+                    : 'bg-[#FEFEFE] border-[#E4E8E5] text-[#202B24]'}`}
+                >{range.label}</button>;
+              })}
+            </div>
+          ) : isCatalogLoading ? (
+            <p className="rounded-lg bg-slate-50 px-3 py-3 text-xs text-slate-600">Loading available estimated weight ranges…</p>
+          ) : (
+            <div className="flex items-center justify-between gap-3 rounded-lg bg-amber-50 px-3 py-3 text-xs text-amber-900">
+              <span>{catalogError || 'Estimated weight ranges are unavailable. Retry when the connection is restored.'}</span>
+              <button type="button" onClick={() => void refreshCatalog(true)} className="shrink-0 font-bold underline">Retry</button>
+            </div>
+          )}
         </section>
 
         <section ref={(node) => { sectionRefs.current.address = node; }} className={styles.section}>
@@ -513,19 +534,45 @@ export const RequestPickupScreen: React.FC<RequestPickupScreenProps> = ({
 
         <section ref={(node) => { sectionRefs.current.time = node; }} className={styles.section}>
           <div className={styles.sectionHeading}><Clock3 aria-hidden /><div><h2>Time</h2></div></div>
+          {timeSlotChangedNotice && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{timeSlotChangedNotice}</p>}
+          {timeSlotsAreStale && timeSlots.length > 0 && <div role="status" className="flex items-center justify-between gap-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900"><span>Saved pickup times may be out of date.</span><button type="button" onClick={() => void refreshCatalog(true)} className="font-bold underline">Retry</button></div>}
           {availabilityLoading ? <div className={styles.loading}><Loader2 className="animate-spin" /> Loading available slots…</div> : availabilityError ? <p className={styles.availabilityError}>{availabilityError}</p> : (
             <div className={styles.slotGrid}>{availableSlots.map((slot) => {
               const disabled = !state.selectedDate || !isSlotBookable(state.selectedDate, slot.startTime);
               const selected = state.selectedSlotId === slot.id;
-              return <button type="button" key={slot.id} disabled={disabled} aria-pressed={selected} onClick={() => setSlot(slot.id)} className={`${styles.slot} ${selected ? styles.activeSlot : ''}`}>{slot.displayLabel}</button>;
+              return <button type="button" key={slot.id} data-time-slot-id={slot.id} disabled={disabled} aria-pressed={selected} onClick={() => setSlot(slot.id)} className={`${styles.slot} ${selected ? styles.activeSlot : ''}`}>{slot.displayLabel}</button>;
             })}</div>
           )}
+        </section>
+
+        <section ref={(node) => { sectionRefs.current.payment = node; }} className={styles.section}>
+          <div className={styles.sectionHeading}><Banknote aria-hidden /><div><h2>Payment Method</h2><p>Choose how the collection value should be handled</p></div></div>
+          <div className={styles.paymentOptions} role="group" aria-label="Payment method">
+            {([
+              { value: 'CASH', label: 'Cash', Icon: Banknote },
+              { value: 'UPI', label: 'UPI', Icon: Smartphone },
+              { value: 'DONATE', label: 'Donation', Icon: HeartHandshake },
+            ] as const).map(({ value, label, Icon }) => <button key={value} type="button" aria-pressed={state.paymentPreference === value} onClick={() => { setPaymentPreference(value); if (value === 'DONATE') void loadDonationRecipients(); }} className={`${styles.paymentOption} ${state.paymentPreference === value ? styles.paymentOptionActive : ''}`}>
+              <Icon aria-hidden="true" /><span>{label}</span>
+            </button>)}
+          </div>
+          {state.paymentPreference === 'UPI' && <label className={styles.paymentField}>Your UPI ID
+            <input inputMode="email" autoComplete="off" value={state.upiId || ''} onChange={(event) => setUpiId(event.target.value)} placeholder="name@upi" aria-invalid={Boolean(state.upiId && !paymentValid)} />
+          </label>}
+          {state.paymentPreference === 'DONATE' && <label className={styles.paymentField}>Donation recipient
+            <select value={state.donationRecipientId || ''} onChange={(event) => setDonationRecipientId(event.target.value)} disabled={donationRecipientsLoading}>
+              <option value="">{donationRecipientsLoading ? 'Loading recipients…' : 'Select a recipient'}</option>
+              {donationRecipients.map((recipient) => <option key={recipient._id} value={recipient._id}>{recipient.name}</option>)}
+            </select>
+          </label>}
+          {state.paymentPreference === 'DONATE' && donationRecipientsLoading && <p className="text-xs text-[#5B7062]" role="status">Loading active donation recipients…</p>}
+          {state.paymentPreference === 'DONATE' && donationRecipientsError && <div className={styles.paymentError} role="alert"><span>{donationRecipientsError}</span><button type="button" onClick={() => void loadDonationRecipients()}>Retry</button></div>}
         </section>
       </div>
 
       <footer className={styles.footer}>
-        <button type="button" onClick={() => void submit()} disabled={submitting} className={styles.submit}>
-          {submitting ? <><Loader2 className="animate-spin" /> Completing Pickup…</> : <>Complete Pickup <ArrowRight /></>}
+        <button type="button" onClick={() => void submit()} disabled={!canSubmit} aria-label={canSubmit ? 'Confirm pickup' : 'Confirm pickup after completing required selections'} className={styles.submit}>
+          {submitting ? <><Loader2 className="animate-spin" /> Confirming Pickup…</> : <>Confirm Pickup <ArrowRight /></>}
         </button>
       </footer>
 

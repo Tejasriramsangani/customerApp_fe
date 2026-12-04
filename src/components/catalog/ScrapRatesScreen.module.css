@@ -404,3 +404,7 @@
   .materialRollTrack { animation: none; }
   .highlightedCard { animation: none; background: #FEFEFE; }
 }
+
+.screen { background: var(--background-secondary, #f4f6f5); color: var(--text-primary, #172b21); }
+.header,.controls { background: var(--color-white, #fefefe); }
+.catalog { background: transparent; }

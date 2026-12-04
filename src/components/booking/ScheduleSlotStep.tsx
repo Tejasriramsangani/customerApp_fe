@@ -43,6 +43,22 @@ interface RouteDateItem {
   routeScheduleId?: string;
 }
 
+interface AvailabilityPayload {
+  mode: 'SLOTS' | 'ROUTE_DAYS';
+  helperText?: string;
+  outOfCoverage?: boolean;
+  slotsMode?: {
+    timeSlots?: Array<{
+      _id?: string;
+      id?: string;
+      displayLabel?: string;
+      startTime: string;
+      endTime: string;
+    }>;
+  };
+  routeDaysMode?: { dates?: RouteDateItem[] };
+}
+
 /** A slot must start at least this long from now (a picker needs time to be assigned and travel). */
 const MIN_LEAD_MINUTES = 60;
 
@@ -65,7 +81,13 @@ export const ScheduleSlotStep: React.FC<ScheduleSlotStepProps> = ({ onBack, onNe
   const [routeDates, setRouteDates] = useState<RouteDateItem[]>([]);
   const [outOfCoverage, setOutOfCoverage] = useState(false);
   const [availabilityError, setAvailabilityError] = useState('');
-  const [availableSlots, setAvailableSlots] = useState<TimeSlotItem[]>(timeSlots);
+  const [availabilitySlotResult, setAvailabilitySlotResult] = useState<{
+    slots: TimeSlotItem[];
+    catalogAtFetch: TimeSlotItem[];
+  } | null>(null);
+  const availableSlots = availabilitySlotResult?.catalogAtFetch === timeSlots
+    ? availabilitySlotResult.slots
+    : timeSlots;
   const [availableDates, setAvailableDates] = useState<
     Array<{ iso: string; label: string; dayNum: number; monthStr: string; weekday: string }>
   >([]);
@@ -96,8 +118,6 @@ export const ScheduleSlotStep: React.FC<ScheduleSlotStepProps> = ({ onBack, onNe
   };
   const hasBookableSlot = (iso: string) => availableSlots.some((sl) => isSlotBookable(iso, sl.startTime));
 
-  useEffect(() => setAvailableSlots(timeSlots), [timeSlots]);
-
   useEffect(() => {
     let isMounted = true;
 
@@ -123,7 +143,7 @@ export const ScheduleSlotStep: React.FC<ScheduleSlotStepProps> = ({ onBack, onNe
           return;
         }
 
-        const res = await apiClient.getAvailability<any>(addressId, weightRangeId);
+        const res = await apiClient.getAvailability<AvailabilityPayload>(addressId, weightRangeId);
 
         if (!isMounted || !res.success || !res.data) {
           if (isMounted) setAvailabilityError('Could not load pickup availability.');
@@ -141,28 +161,29 @@ export const ScheduleSlotStep: React.FC<ScheduleSlotStepProps> = ({ onBack, onNe
             : [];
           const slots: TimeSlotItem[] =
             rawSlots.length > 0
-              ? rawSlots.map((s: any) => {
+            ? rawSlots.map((s) => {
                   const start = s.startTime || '10:00';
                   const hour = Number(start.split(':')[0]);
                   const period: TimeSlotItem['period'] =
                     hour < 12 ? 'morning' : hour < 16 ? 'afternoon' : 'evening';
                   return {
-                    id: s._id || s.id,
+                    id: String(s._id || s.id || ''),
                     period,
-                    displayLabel: s.displayLabel || `${s.startTime} - ${s.endTime}`,
+                    displayLabel: s.displayLabel || `${start} - ${s.endTime}`,
                     startTime: s.startTime,
                     endTime: s.endTime,
                   };
                 })
               : timeSlots;
 
-          setAvailableSlots(slots);
+          setAvailabilitySlotResult({ slots, catalogAtFetch: timeSlots });
+          setRouteDates([]);
 
           // Build dates from the customer's own clock so "Today" is right in their timezone.
           const dates = buildNextSevenDates();
           setAvailableDates(dates);
 
-          if (dates.length && !dates.some((d: any) => d.iso === state.selectedDate)) {
+          if (dates.length && !dates.some((date) => date.iso === state.selectedDate)) {
             setDate(dates[0].iso);
           }
           if (slots.length && !slots.some((s) => s.id === state.selectedSlotId)) {
@@ -171,11 +192,11 @@ export const ScheduleSlotStep: React.FC<ScheduleSlotStepProps> = ({ onBack, onNe
         }
 
         if (data.mode === 'ROUTE_DAYS') {
-          const dates: RouteDateItem[] = Array.isArray(data.routeDaysMode?.dates)
+          const dates = Array.isArray(data.routeDaysMode?.dates)
             ? data.routeDaysMode.dates
             : [];
           setRouteDates(dates);
-          setAvailableSlots(timeSlots);
+          setAvailabilitySlotResult({ slots: timeSlots, catalogAtFetch: timeSlots });
 
           if (dates.length > 0) {
             const pick =
@@ -193,7 +214,7 @@ export const ScheduleSlotStep: React.FC<ScheduleSlotStepProps> = ({ onBack, onNe
             setAvailabilityMode('SLOTS');
             setOutOfCoverage(false);
             setHelperText('');
-            setAvailableSlots(timeSlots);
+            setAvailabilitySlotResult({ slots: timeSlots, catalogAtFetch: timeSlots });
             setAvailableDates(buildNextSevenDates());
             setSlot('');
           }
@@ -211,7 +232,7 @@ export const ScheduleSlotStep: React.FC<ScheduleSlotStepProps> = ({ onBack, onNe
     };
     // Intentionally omit selectedDate/slot to avoid re-fetch loops on selection
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.selectedWeightRangeId, state.addressId, addressReady]);
+  }, [state.selectedWeightRangeId, state.addressId, addressReady, timeSlots]);
 
   // Keep the selection valid: never leave a passed slot selected, and move to the next day when
   // nothing is left today. The customer picks the time themselves rather than us guessing one.

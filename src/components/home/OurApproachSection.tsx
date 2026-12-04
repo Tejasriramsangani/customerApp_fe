@@ -108,7 +108,7 @@ export const OurApproachSection: React.FC = () => {
               <p>{step.description}</p>
             </div>
             <div className={styles.illustration}>
-              <Image src={`/illustrations/selling-steps/${step.image}.png`} alt={step.alt} width={step.width} height={step.height} sizes="(min-width: 960px) 25vw, (min-width: 620px) 50vw, 50vw" />
+              <Image src={`/illustrations/selling-steps/${step.image}.webp`} alt={step.alt} width={step.width} height={step.height} sizes="(min-width: 960px) 25vw, (min-width: 620px) 50vw, 50vw" />
             </div>
           </li>
         ))}

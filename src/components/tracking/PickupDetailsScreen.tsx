@@ -13,7 +13,7 @@ import {
   Smartphone,
   HeartHandshake,
 } from 'lucide-react';
-import { io, Socket } from 'socket.io-client';
+import { io, type Socket } from 'socket.io-client';
 import { LifecycleStepper, PickupLifecycleStatus } from './LifecycleStepper';
 import { StatusNotificationBanner } from './StatusNotificationBanner';
 import { EmployeeContactCard, EmployeeInfo } from './EmployeeContactCard';
@@ -99,6 +99,7 @@ export interface PickupDetailData {
 }
 
 interface PickupDetailsScreenProps {
+  sharedSocket?: Socket | null;
   pickupId?: string;
   initialPickup?: PickupDetailData | null;
   onBack: () => void;
@@ -137,6 +138,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 export const PickupDetailsScreen: React.FC<PickupDetailsScreenProps> = ({
+  sharedSocket,
   pickupId,
   initialPickup,
   onBack,
@@ -161,11 +163,20 @@ export const PickupDetailsScreen: React.FC<PickupDetailsScreenProps> = ({
   const [invoice, setInvoice] = useState<PickupInvoice | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<PickupPaymentStatus | null>(null);
   const fetchSequence = useRef(0);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage(null);
+    }, 3000);
+  }, []);
+
+  useEffect(() => () => {
+    if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current);
+  }, []);
 
   const currentPickupId = pickup?._id || pickup?.id || pickupId || '';
 
@@ -190,32 +201,39 @@ export const PickupDetailsScreen: React.FC<PickupDetailsScreenProps> = ({
 
   useEffect(() => {
     if (!currentPickupId) return;
-    queueMicrotask(() => void fetchPickupDetails());
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void fetchPickupDetails();
+    });
+    return () => {
+      active = false;
+      fetchSequence.current += 1;
+    };
   }, [currentPickupId, fetchPickupDetails]);
 
-  // Connect to Real-time WebSockets via Socket.IO (Phase 6.4)
+  // Reuse the app-level customer socket when mounted in the main application.
   useEffect(() => {
-    if (!currentPickupId) return;
+    if (!currentPickupId || sharedSocket === null) return;
+    const ownsSocket = sharedSocket === undefined;
+    let socket: Socket | null = sharedSocket ?? null;
+    let disposed = false;
+    let detach = () => {};
+    let paymentStatusRequestVersion = 0;
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('aslikaata_customer_access_token') : null;
-    const socketUrl = getSocketBaseUrl();
+    const initializeSocket = async () => {
+      if (!socket) {
+        const token = await apiClient.getValidAccessToken();
+        if (!token || disposed) return;
+        socket = io(getSocketBaseUrl(), {
+          auth: { token: `Bearer ${token}` },
+          transports: ['websocket', 'polling'],
+          autoConnect: true,
+        });
+      }
+      const activeSocket = socket;
 
-    const socket: Socket = io(socketUrl, {
-      auth: { token: token ? `Bearer ${token}` : '' },
-      transports: ['websocket', 'polling'],
-      autoConnect: true,
-    });
-
-    socket.on('connect', () => {
-      // Join pickup room for live push events
-      // Must match the gateway's @SubscribeMessage('join_pickup_room').
-      socket.emit('join_pickup_room', { pickupId: currentPickupId });
-    });
-
-    // Listen for live status transitions
-    // The event payload is partial (no picker name, phone, totals...), so treat it as a signal and
-    // reload the pickup from the API, which is the source of truth.
-    socket.on('pickup.status_changed', (payload: unknown) => {
+    const joinPickupRoom = () => activeSocket.emit('join_pickup_room', { pickupId: currentPickupId });
+    const onStatusChanged = (payload: unknown) => {
       const event = isRecord(payload) ? payload : {};
       const next = event.toStatus || event.status;
       if (!next) return;
@@ -225,30 +243,71 @@ export const PickupDetailsScreen: React.FC<PickupDetailsScreenProps> = ({
           ? 'Your pickup has been rescheduled'
           : `Pickup status updated: ${String(next).replace(/_/g, ' ').toLowerCase()}`,
       );
-    });
-
-    // The executive entered the code: show the completed view straight away.
-    socket.on('pickup.completed', () => {
+    };
+    const onCompleted = () => {
+      if (disposed) return;
       void fetchPickupDetails();
-      apiClient.get<PickupPaymentStatus>(`/customer/pickups/${currentPickupId}/payment-status`).then((result) => {
-        if (result.success && result.data) {
-          setPaymentStatus(result.data);
-          showToast(result.data.payoutStatus === 'CONFIRMED' ? 'Pickup completed and payout confirmed.' : result.data.payoutStatus === 'PENDING_CONFIRMATION' ? 'Pickup completed. Electronic payout is awaiting confirmation.' : 'Pickup completed.');
-        } else showToast('Pickup completed.');
-      });
-    });
-
-    // Listen for live employee assignment
-    socket.on('pickup.assigned', () => {
+      const requestVersion = ++paymentStatusRequestVersion;
+      void (async () => {
+        try {
+          const result = await apiClient.get<PickupPaymentStatus>(`/customer/pickups/${currentPickupId}/payment-status`);
+          if (disposed || requestVersion !== paymentStatusRequestVersion) return;
+          if (result.success && result.data) {
+            setPaymentStatus(result.data);
+            showToast(result.data.payoutStatus === 'CONFIRMED' ? 'Pickup completed and payout confirmed.' : result.data.payoutStatus === 'PENDING_CONFIRMATION' ? 'Pickup completed. Electronic payout is awaiting confirmation.' : 'Pickup completed.');
+          } else {
+            showToast('Pickup completed.');
+          }
+        } catch {
+          if (!disposed && requestVersion === paymentStatusRequestVersion) {
+            showToast('Pickup completed. Payment status could not be refreshed.');
+          }
+        }
+      })();
+    };
+    const onAssigned = () => {
       void fetchPickupDetails();
       showToast('An employee has been assigned to your pickup!');
-    });
-
-    return () => {
-      socket.disconnect();
     };
-  }, [currentPickupId, fetchPickupDetails]);
 
+    const onSessionExpired = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) void apiClient.refreshSession();
+    };
+    const onTokenUpdated = async () => {
+      if (!ownsSocket) return;
+      const token = await apiClient.getAccessToken();
+      if (!token || disposed) return;
+      activeSocket.auth = { token: `Bearer ${token}` };
+      activeSocket.disconnect();
+      if (navigator.onLine && document.visibilityState === 'visible') activeSocket.connect();
+    };
+
+    activeSocket.on('connect', joinPickupRoom);
+    activeSocket.on('pickup.status_changed', onStatusChanged);
+    activeSocket.on('pickup.completed', onCompleted);
+    activeSocket.on('pickup.assigned', onAssigned);
+    activeSocket.on('session.expired', onSessionExpired);
+    if (ownsSocket) window.addEventListener('aslikaata:access-token-updated', onTokenUpdated);
+    if (activeSocket.connected) joinPickupRoom();
+
+    detach = () => {
+      activeSocket.off('connect', joinPickupRoom);
+      activeSocket.off('pickup.status_changed', onStatusChanged);
+      activeSocket.off('pickup.completed', onCompleted);
+      activeSocket.off('pickup.assigned', onAssigned);
+      activeSocket.off('session.expired', onSessionExpired);
+      if (ownsSocket) window.removeEventListener('aslikaata:access-token-updated', onTokenUpdated);
+      if (activeSocket.connected) activeSocket.emit('leave_pickup_room', { pickupId: currentPickupId });
+      if (ownsSocket) activeSocket.disconnect();
+    };
+    };
+
+    void initializeSocket();
+    return () => {
+      disposed = true;
+      detach();
+    };
+  }, [currentPickupId, fetchPickupDetails, sharedSocket, showToast]);
   // Normalize category IDs list safely
   const categoryIds = React.useMemo(() => {
     const cats = normalizeCategories(pickup?.categories);
@@ -467,12 +526,46 @@ export const PickupDetailsScreen: React.FC<PickupDetailsScreenProps> = ({
 
             {!isAssigned && !isCompleted && <><LifecycleStepper status={pickup.status} /><StatusNotificationBanner status={pickup.status} /></>}
 
+            {['SUMMARY_READY', 'CUSTOMER_CONFIRMED', 'PAYMENT_PENDING', 'SETTLED'].includes(String(pickup.status)) && summary && (
+              <section className="mb-4 space-y-3 rounded-2xl border border-emerald-200 bg-[#FEFEFE] p-4">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#202B24]">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-700" /> Collection confirmation · #{pickup.pickupCode}
+                </div>
+                <p className="text-xs leading-5 text-[#5B7062]">Review each item, weight, rate and total. Confirm your payment or donation choice below.</p>
+                {(summary.items || []).map((item, index) => (
+                  <div key={`${item.productId || 'item'}-${index}`} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900">{item.productName || 'Item'}</p>
+                      <p className="mt-0.5 text-slate-600">{['PIECE', 'PCS'].includes(String(item.unit).toUpperCase())
+                        ? `${item.pieceCount ?? item.quantity ?? 0} pieces` : `${((item.netWeightGrams || 0) / 1000).toFixed(2)} kg`}
+                        {typeof item.appliedUnitRatePaise === 'number' ? ` · ₹${(item.appliedUnitRatePaise / 100).toFixed(2)}/${['PIECE', 'PCS'].includes(String(item.unit).toUpperCase()) ? 'piece' : 'kg'}` : ''}</p>
+                    </div>
+                    <strong className="shrink-0 text-emerald-800">₹{((item.amountPaise || 0) / 100).toFixed(2)}</strong>
+                  </div>
+                ))}
+                <div className="flex justify-between text-xs text-slate-600"><span>Total weight</span><span>{summary.totals?.netWeightGrams ? `${(summary.totals.netWeightGrams / 1000).toFixed(2)} kg` : 'No weight-based items'}</span></div>
+                <div className="flex justify-between border-t pt-2 text-sm font-bold">
+                  <span>Final collection value</span><span className="data-value">₹{((summary.totals?.totalAmountPaise || 0) / 100).toFixed(2)}</span>
+                </div>
+                {currentPickupId && (pickup.settlementPreference === 'UPI' || pickup.settlementPreference === 'BANK_TRANSFER') && summary.summaryHash && ['SUMMARY_READY', 'CUSTOMER_CONFIRMED'].includes(String(pickup.status)) && (
+                  <CustomerPickupBeneficiaryPanel pickupId={currentPickupId} summaryHash={summary.summaryHash} amountPaise={summary.totals?.totalAmountPaise ?? 0} />
+                )}
+                {currentPickupId && <ClosingCodeCard
+                  key={`${currentPickupId}:${summary.summaryHash || ''}:${pickup.settlementPreference || 'CASH'}`}
+                  pickupId={currentPickupId}
+                  pickupCode={pickup.pickupCode}
+                  status={String(pickup.status)}
+                  paymentMethod={pickup.settlementPreference || 'CASH'}
+                />}
+              </section>
+            )}
+
             <div className="mb-4"><SelectedCategoriesEditor selectedScrapTypeSnapshots={pickup.selectedScrapTypeSnapshots} selectedScrapTypeNames={pickup.selectedScrapTypeNames} selectedCategoryIds={pickup.selectedScrapTypes?.length ? pickup.selectedScrapTypes : categoryIds} rawCategories={pickup.categories} /></div>
 
             {isAssigned && pickup.assignment && <div className="mb-4"><EmployeeContactCard employee={pickup.assignment} hideCall={isCompleted} /></div>}
 
-            {isAssigned && !isCompleted && currentPickupId && (
-              <div className="mb-4"><PickupQrCard pickupId={currentPickupId} pickupCode={pickup.pickupCode} status={String(pickup.status)} emphasized={pickup.status === 'ON_THE_WAY' || pickup.status === 'ARRIVED'} /></div>
+            {isAssigned && !isCompleted && ['ASSIGNED', 'ON_THE_WAY', 'ARRIVED'].includes(String(pickup.status)) && currentPickupId && (
+              <div className="mb-4"><PickupQrCard key={`${currentPickupId}:${pickup.assignment?.employeeCode || ''}`} pickupId={currentPickupId} pickupCode={pickup.pickupCode} status={String(pickup.status)} emphasized={pickup.status === 'ON_THE_WAY' || pickup.status === 'ARRIVED'} /></div>
             )}
 
         {/* 4. Scheduled Slot */}
@@ -615,46 +708,6 @@ export const PickupDetailsScreen: React.FC<PickupDetailsScreenProps> = ({
               {payoutLabel}{paymentStatus?.reference ? ` · Reference ${paymentStatus.reference}` : ''}{paymentStatus?.payoutConfirmedAt ? ` · ${new Date(paymentStatus.payoutConfirmedAt).toLocaleString('en-IN')}` : ''}
             </div>
             {paymentStatus?.history?.length ? <ol aria-label="Payout status history" className="space-y-1 text-[11px] text-slate-500">{paymentStatus.history.map((event, index) => <li key={`${event.eventType}-${event.occurredAt || index}`}>{event.occurredAt ? new Date(event.occurredAt).toLocaleString('en-IN') : 'Recorded'} · {event.payoutStatus || event.eventType.replace('STATUS_', '').replaceAll('_', ' ').toLowerCase()}</li>)}</ol> : null}
-          </div>
-        )}
-
-        {['SUMMARY_READY', 'CUSTOMER_CONFIRMED', 'PAYMENT_PENDING', 'SETTLED'].includes(String(pickup.status)) && summary && (
-          <div className="mb-4 space-y-3">
-          <div className="w-full bg-white rounded-2xl p-4 border border-emerald-200 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700" /> Confirm collection · #{pickup.pickupCode}
-            </div>
-            {(summary.items || []).map((item, index) => (
-              <div key={`${item.productId || 'item'}-${index}`} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 text-xs">
-                <div className="min-w-0">
-                  <p className="font-semibold text-slate-900">{item.productName || 'Item'}</p>
-                  <p className="mt-0.5 text-slate-600">{['PIECE', 'PCS'].includes(String(item.unit).toUpperCase())
-                    ? `${item.pieceCount ?? item.quantity ?? 0} pieces` : `${((item.netWeightGrams || 0) / 1000).toFixed(2)} kg`}
-                    {typeof item.appliedUnitRatePaise === 'number' ? ` · ₹${(item.appliedUnitRatePaise / 100).toFixed(2)}/${['PIECE', 'PCS'].includes(String(item.unit).toUpperCase()) ? 'piece' : 'kg'}` : ''}</p>
-                </div>
-                <strong className="shrink-0 text-emerald-800">₹{((item.amountPaise || 0) / 100).toFixed(2)}</strong>
-              </div>
-            ))}
-            <div className="flex justify-between text-xs text-slate-600"><span>Total weight</span><span>{summary.totals?.netWeightGrams ? `${(summary.totals.netWeightGrams / 1000).toFixed(2)} kg` : 'No weight-based items'}</span></div>
-            <div className="flex justify-between border-t pt-2 text-sm font-bold">
-              <span>Final payable amount</span><span className="data-value">₹{((summary.totals?.totalAmountPaise || 0) / 100).toFixed(2)}</span>
-            </div>
-          </div>
-          <p className="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900">If any item, weight, rate or amount is incorrect, ask your executive to correct it before sharing the OTP.</p>
-
-          {currentPickupId && (pickup.settlementPreference === 'UPI' || pickup.settlementPreference === 'BANK_TRANSFER') && summary.summaryHash && ['SUMMARY_READY', 'CUSTOMER_CONFIRMED'].includes(String(pickup.status)) && (
-            <CustomerPickupBeneficiaryPanel pickupId={currentPickupId} summaryHash={summary.summaryHash} amountPaise={summary.totals?.totalAmountPaise ?? 0} />
-          )}
-          {/* No separate approve step: if you agree with the summary, sharing this code confirms it */}
-          {currentPickupId && (
-            <ClosingCodeCard
-              key={`${currentPickupId}:${summary.summaryHash || ''}:${pickup.settlementPreference || 'CASH'}`}
-              pickupId={currentPickupId}
-              pickupCode={pickup.pickupCode}
-              status={String(pickup.status)}
-              paymentMethod={pickup.settlementPreference || 'CASH'}
-            />
-          )}
           </div>
         )}
 

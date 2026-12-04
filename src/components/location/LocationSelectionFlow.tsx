@@ -225,9 +225,9 @@ export function LocationSelectionFlow({
           )}
           {!addressesPending && !addressError && addresses.length === 0 && (
             <div className={styles.empty}>
-              {/* Exact supplied local illustration; the adjacent text conveys the empty state. */}
+              {/* Bundled empty-location illustration; the adjacent text conveys the empty state. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/illustrations/Frame%2070.png" alt="" width={1579} height={999} className={styles.illustration} />
+              <img src="/illustrations/location-empty.svg" alt="" width={640} height={360} className={styles.illustration} />
               <p className={styles.emptyCaption}>You don&rsquo;t have any saved addresses yet.</p>
               <h3 className={styles.emptyHeading}>Add a new address and<br />continue booking.</h3>
               <svg className={styles.underline} viewBox="0 0 200 14" aria-hidden="true"><path d="M3 11Q100-5 197 10Q100 3 3 14Z" fill="#FFC615" /></svg>

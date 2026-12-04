@@ -24,6 +24,8 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
     const [devOtp, setDevOtp] = useState<string | null>(initialDevOtp);
     const [isExiting, setIsExiting] = useState(false);
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+    const verificationInFlightRef = useRef(false);
+    const mountedRef = useRef(true);
     const exitTimerRef = useRef<number | null>(null);
     // 30s Countdown Timer
     useEffect(() => {
@@ -38,9 +40,13 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
     useEffect(() => {
         inputRefs.current[0]?.focus();
     }, []);
-    useEffect(() => () => {
-        if (exitTimerRef.current !== null)
-            window.clearTimeout(exitTimerRef.current);
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            if (exitTimerRef.current !== null)
+                window.clearTimeout(exitTimerRef.current);
+        };
     }, []);
     const handleEdit = () => {
         setIsExiting(true);
@@ -55,12 +61,13 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
             setOtp(updated);
             return;
         }
-        if (cleanVal.length === 6) {
-            setOtp(cleanVal.split(''));
+        if (cleanVal.length >= 6) {
+            const fullCode = cleanVal.slice(0, 6);
+            setOtp(fullCode.split(''));
             if (errorMessage)
                 setErrorMessage(null);
             inputRefs.current[5]?.focus();
-            handleVerify(cleanVal);
+            void handleVerify(fullCode);
             return;
         }
         // Single digit input
@@ -99,10 +106,12 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
     };
     const handleVerify = async (codeToVerify?: string) => {
         const fullCode = codeToVerify || otp.join('');
-        if (fullCode.length !== 6) {
+        if (!/^\d{6}$/.test(fullCode)) {
             setErrorMessage('Please enter all 6 digits of the verification code.');
             return;
         }
+        if (verificationInFlightRef.current) return;
+        verificationInFlightRef.current = true;
         setIsVerifying(true);
         setErrorMessage(null);
         try {
@@ -112,20 +121,23 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
                 purpose: 'LOGIN',
                 requestedRole: 'CUSTOMER',
             });
+            if (!mountedRef.current) return;
             if (res.success && res.data) {
                 const { accessToken, refreshToken, user } = res.data;
-                login(accessToken, refreshToken, {
+                await login(accessToken, refreshToken, {
                     id: user.id,
                     mobile: user.mobile || normalizeMobile(mobileNumber),
                     roles: user.roles,
                     status: user.status,
                 });
+                if (!mountedRef.current) return;
                 const profileRes = await apiClient.getProfile<{
                     fullName?: string;
                 }>();
+                if (!mountedRef.current) return;
                 const fullName = profileRes.success ? profileRes.data?.fullName : undefined;
                 if (fullName) {
-                    login(accessToken, refreshToken, {
+                    await login(accessToken, refreshToken, {
                         id: user.id,
                         mobile: user.mobile || normalizeMobile(mobileNumber),
                         roles: user.roles,
@@ -137,18 +149,19 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
                 onSuccess(isNewUser);
             }
             else {
-                setErrorMessage(getApiErrorMessage(res.error, 'Invalid OTP code. Please check and try again.'));
+                if (mountedRef.current) setErrorMessage(getApiErrorMessage(res.error, 'Invalid OTP code. Please check and try again.'));
             }
         }
         catch (err: unknown) {
-            setErrorMessage(getApiErrorMessage(err, 'Error verifying code.'));
+            if (mountedRef.current) setErrorMessage(getApiErrorMessage(err, 'Error verifying code.'));
         }
         finally {
-            setIsVerifying(false);
+            verificationInFlightRef.current = false;
+            if (mountedRef.current) setIsVerifying(false);
         }
     };
     const handleResendOtp = async () => {
-        if (timer > 0 || isResending)
+        if (timer > 0 || isResending || isVerifying || verificationInFlightRef.current)
             return;
         setIsResending(true);
         setErrorMessage(null);
@@ -159,6 +172,7 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
                 mobile: normalizeMobile(mobileNumber),
                 purpose: 'LOGIN',
             });
+            if (!mountedRef.current) return;
             if (res.success) {
                 setTimer(30);
                 setDevOtp(res.data?.devOtp ?? null);
@@ -170,15 +184,17 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
             }
         }
         catch (err: unknown) {
-            setErrorMessage(getApiErrorMessage(err, 'Network error.'));
+            if (mountedRef.current) setErrorMessage(getApiErrorMessage(err, 'Network error.'));
         }
         finally {
-            setIsResending(false);
+            if (mountedRef.current) setIsResending(false);
         }
     };
     const fillDevOtp = () => {
-        if (devOtp && /^\d{6}$/.test(devOtp))
+        if (devOtp && /^\d{6}$/.test(devOtp)) {
             setOtp(devOtp.split(''));
+            void handleVerify(devOtp);
+        }
     };
     const isFull = otp.every((d) => d !== '');
     const localMobile = normalizeMobile(mobileNumber).replace(/^\+?91/, '');
@@ -188,11 +204,11 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
     return (<section className={`${styles.screen} ${styles.otpScreen} ${isExiting ? styles.otpExiting : ''}`} aria-labelledby="otp-heading">
       <div className={styles.otpBrandHeader} aria-label="ASLI KAATA">
         <Button onClick={handleEdit} className={styles.otpHeaderBack} aria-label="Back to mobile number"><ArrowLeft size={22}/></Button>
-        <Image className={styles.otpLogo} src="/auth/Asli_Kaata_App_Logo_Model_2-Photoroom.png" alt="ASLI KAATA — Real Weight. Real Value." width={2171} height={724} priority />
+        <Image className={styles.otpLogo} src="/auth/Asli_Kaata_App_Logo_Model_2-Photoroom.webp" alt="ASLI KAATA — Real Weight. Real Value." width={2171} height={724} priority />
       </div>
       <div className={`${styles.content} ${styles.otpContent}`}><h1 id="otp-heading">OTP Verification</h1><p className={styles.otpIntro}>We&apos;ve sent a 6-digit verification code to</p><div className={styles.mobileCaption}><strong>+91 {formattedMobile}</strong><Button onClick={handleEdit} className={styles.editMobile} aria-label="Edit mobile number"><Edit2 size={16}/></Button></div>
     {!devOtp && <div className={styles.deliveryInfo}>{configuredChannel === 'whatsapp' ? <span>You&apos;ll receive your OTP on <Image className={styles.whatsappAsset} src="/auth/whatsapp-phone.png" alt="" width={1200} height={1200}/><strong>WhatsApp</strong>.</span> : <span>You&apos;ll receive your OTP via <strong>{deliveryLabel}</strong>.</span>}</div>}
-    <div className={styles.otpFields} role="group" aria-label="Six-digit verification code">{otp.map((digit, idx) => <input key={idx} ref={el => { inputRefs.current[idx] = el; }} type="text" inputMode="numeric" autoComplete={idx === 0 ? 'one-time-code' : 'off'} maxLength={idx === 0 ? 6 : 1} value={digit} aria-label={'OTP digit ' + (idx + 1)} aria-invalid={!!errorMessage} disabled={isVerifying} data-filled={!!digit} onChange={e => handleChange(idx, e.target.value)} onKeyDown={e => handleKeyDown(idx, e)} onPaste={handlePaste}/>)}</div>
+        <div className={styles.otpFields} role="group" aria-label="Six-digit verification code">{otp.map((digit, idx) => <input key={idx} ref={el => { inputRefs.current[idx] = el; }} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete={idx === 0 ? 'one-time-code' : 'off'} maxLength={idx === 0 ? 6 : 1} value={digit} aria-label={'OTP digit ' + (idx + 1)} aria-invalid={!!errorMessage} disabled={isVerifying} data-filled={!!digit} onChange={e => handleChange(idx, e.target.value)} onKeyDown={e => handleKeyDown(idx, e)} onPaste={handlePaste}/>)}</div>
         {/* SMS_PROVIDER=mock: no SMS is sent, so show the OTP that was just generated */}
         {devOtp && (<div className="mt-5 mx-auto max-w-sm p-3 rounded-2xl bg-amber-50 border border-amber-200 text-left space-y-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -212,6 +228,6 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({ mo
           </div>)}
 
 
-    {errorMessage && <p role="alert" className={styles.error}>{errorMessage}</p>}<div className={styles.resend}>{timer > 0 ? <p>Resend OTP in <strong>00:{String(timer).padStart(2, '0')}</strong></p> : <Button onClick={handleResendOtp} disabled={isResending} className={styles.textButton}>{isResending ? 'Resending…' : 'Resend OTP'}</Button>}</div>
+    {errorMessage && <p role="alert" className={styles.error}>{errorMessage}</p>}<div className={styles.resend}>{timer > 0 ? <p>Resend OTP in <strong>00:{String(timer).padStart(2, '0')}</strong></p> : <Button onClick={handleResendOtp} disabled={isResending || isVerifying} className={styles.textButton}>{isResending ? 'Resending…' : 'Resend OTP'}</Button>}</div>
     <Button onClick={() => handleVerify()} disabled={!isFull || isVerifying} aria-busy={isVerifying} className={`${styles.primary} ${styles.otpPrimary}`}>{isVerifying ? <><Loader2 size={18} className={styles.spinner}/> Verifying Code...</> : <>Verify &amp; Continue <ArrowRight size={20} aria-hidden="true"/></>}</Button></div></section>);
 };

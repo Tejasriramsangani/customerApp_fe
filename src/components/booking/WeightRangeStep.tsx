@@ -20,10 +20,10 @@ const TIERS = [
   { Icon: Truck, tint: 'bg-rose-50 text-rose-700 border-rose-100' },
 ] as const;
 
-const tierIndex = (minKg: number) => (minKg >= 50 ? 4 : minKg >= 30 ? 3 : minKg >= 20 ? 2 : minKg >= 10 ? 1 : 0);
+const tierIndex = (id: string) => Array.from(id).reduce((value, character) => value + character.charCodeAt(0), 0) % TIERS.length;
 
 const WeightVisual: React.FC<{ item: WeightRangeItem; selected: boolean }> = ({ item, selected }) => {
-  const { Icon, tint } = TIERS[tierIndex(item.minKg)];
+  const { Icon, tint } = TIERS[tierIndex(item.id)];
   return (
     <div
       className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 transition-colors ${
@@ -42,6 +42,8 @@ export const WeightRangeStep: React.FC<WeightRangeStepProps> = ({ onBack, onNext
     weightRanges,
     isCatalogLoading,
     catalogError,
+    weightCatalogIsStale,
+    weightSelectionChangedNotice,
     setWeightRange,
     refreshCatalog,
   } = usePickupBooking();
@@ -62,6 +64,9 @@ export const WeightRangeStep: React.FC<WeightRangeStepProps> = ({ onBack, onNext
           <p className="text-xs text-slate-500 mt-1">This helps us plan your pickup.</p>
         </div>
 
+        {weightSelectionChangedNotice && <p role="status" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{weightSelectionChangedNotice}</p>}
+        {weightCatalogIsStale && weightRanges.length > 0 && <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900"><span>Saved weight options may be out of date.</span><button type="button" onClick={() => void refreshCatalog(true)} className="font-bold underline">Retry</button></div>}
+
         {isCatalogLoading && weightRanges.length === 0 ? (
           <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">
             <RefreshCw className="w-6 h-6 animate-spin text-emerald-700" />
@@ -72,7 +77,7 @@ export const WeightRangeStep: React.FC<WeightRangeStepProps> = ({ onBack, onNext
             <AlertCircle className="w-8 h-8 text-amber-600 mx-auto" />
             <p className="text-sm font-medium text-slate-800">Weight options are not available yet</p>
             <p className="data-value text-xs text-slate-500">
-              {catalogError || 'Please retry. If this continues, restart the API so weight ranges can seed.'}
+              {catalogError || 'Estimated weight options are unavailable. Please check the connection and retry.'}
             </p>
             <Button
               type="button"

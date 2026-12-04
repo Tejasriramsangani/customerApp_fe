@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { io, type Socket } from 'socket.io-client';
+import { Capacitor } from '@capacitor/core';
 import Image from 'next/image';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { LocationProvider, useLocation, LocationData } from '../context/LocationContext';
@@ -19,18 +21,28 @@ import { OurApproachSection } from '../components/home/OurApproachSection';
 import footerStyles from '../components/home/HomepageFooter.module.css';
 import { BulkDisposalCard } from '../components/home/BulkDisposalCard';
 import { ScrapRatesScreen } from '../components/catalog/ScrapRatesScreen';
-import { PickupBookingProvider } from '../context/PickupBookingContext';
+import { PickupBookingProvider, usePickupBooking, type ConfirmedPickupSnapshot } from '../context/PickupBookingContext';
 import { BookingWizardModal } from '../components/booking/BookingWizardModal';
-import { PickupDetailsScreen } from '../components/tracking/PickupDetailsScreen';
+import { PickupDetailsScreen, type PickupDetailData } from '../components/tracking/PickupDetailsScreen';
 import { MyPickupsScreen } from '../components/pickups/MyPickupsScreen';
+import type { PickupItemData } from '../components/pickups/PickupCard';
 import { ProfileScreen } from '../components/profile/ProfileScreen';
 import { ServerDownScreen } from '../components/common/ServerDownScreen';
-import { apiClient } from '../lib/api-client';
+import { apiClient, getSocketBaseUrl } from '../lib/api-client';
 import { SHOW_BULK_UI } from '../lib/booking-helpers';
 import { onPushOpen, PUSH_RECEIVED_EVENT } from '../lib/push';
 import { Scale, LogOut, Package, ArrowRight, RefreshCw, Calendar, Clock, Sparkles } from 'lucide-react';
 
 type AppFlowStep = 'loading' | 'onboarding' | 'location' | 'login' | 'otp' | 'personalize' | 'app';
+type CustomerPickupRecord = Omit<PickupItemData, 'assignment'> & {
+  assignment?: { employeeName?: string; employeeCode?: string; employeeVerified?: boolean; employeePhotoUrl?: string | null };
+};
+type NativeBackEvent = { canGoBack?: boolean };
+type NativeAppPlugin = {
+  addListener?: (eventName: 'backButton', callback: (event: NativeBackEvent) => void) => Promise<{ remove: () => void }>;
+  exitApp?: () => Promise<void>;
+};
+type NativeBackWindow = Window & { Capacitor?: { Plugins?: { App?: NativeAppPlugin } } };
 
 function CustomerApp() {
   const [currentStep, setCurrentStep] = useState<AppFlowStep>('loading');
@@ -39,12 +51,14 @@ function CustomerApp() {
   const [pendingPhone, setPendingPhone] = useState<string>('');
   const [pendingDevOtp, setPendingDevOtp] = useState<string | null>(null);
   const [returningFromOtp, setReturningFromOtp] = useState(false);
-  const [selectedPickupForDetails, setSelectedPickupForDetails] = useState<any | null>(null);
-  const [myPickups, setMyPickups] = useState<any[]>([]);
-  const [isLoadingPickups, setIsLoadingPickups] = useState(false);
+  const [selectedPickupForDetails, setSelectedPickupForDetails] = useState<CustomerPickupRecord | PickupDetailData | ConfirmedPickupSnapshot | true | null>(null);
+  const [myPickups, setMyPickups] = useState<CustomerPickupRecord[]>([]);
+  const [isLoadingPickups, setIsLoadingPickups] = useState(true);
+  const [pickupSocket, setPickupSocket] = useState<Socket | null>(null);
   const [isServerDown, setIsServerDown] = useState(false);
   const [serverErrorDetails, setServerErrorDetails] = useState('');
   const [isRetryingServer, setIsRetryingServer] = useState(false);
+  const { state: bookingState, setStep: setBookingStep } = usePickupBooking();
 
   const openCatalogProduct = (productId: string, categoryId: string) => {
     setCatalogTarget({ productId, categoryId });
@@ -59,6 +73,36 @@ function CustomerApp() {
     );
     setActiveTab('rates');
   };
+
+  const consumeCatalogProductIntent = useCallback((key: object | string) => {
+    if (catalogTarget !== key) return;
+    setCatalogTarget(null);
+    const params = new URLSearchParams(window.location.search);
+    params.delete('categoryId');
+    params.delete('materialId');
+    params.set('tab', 'rates');
+    window.history.replaceState(
+      { ...window.history.state, customerCatalogProduct: false },
+      '',
+      `${window.location.pathname}?${params.toString()}${window.location.hash}`,
+    );
+  }, [catalogTarget]);
+
+  const handleMainNavigation = useCallback((tab: NavTab) => {
+    if (tab === 'rates') {
+      setCatalogTarget(null);
+      const params = new URLSearchParams(window.location.search);
+      params.delete('categoryId');
+      params.delete('materialId');
+      params.set('tab', 'rates');
+      window.history.replaceState(
+        { ...window.history.state, customerCatalogProduct: false },
+        '',
+        `${window.location.pathname}?${params.toString()}${window.location.hash}`,
+      );
+    }
+    setActiveTab(tab);
+  }, []);
 
   useEffect(() => {
     const handleHistoryNavigation = (event: PopStateEvent) => {
@@ -90,6 +134,16 @@ function CustomerApp() {
     return () => unsub();
   }, []);
 
+  useEffect(() => {
+    const clearPickupSession = () => {
+      setMyPickups([]);
+      setIsLoadingPickups(false);
+      setPickupSocket(null);
+    };
+    window.addEventListener('aslikaata:auth-expired', clearPickupSession);
+    return () => window.removeEventListener('aslikaata:auth-expired', clearPickupSession);
+  }, []);
+
   const handleRetryServer = async () => {
     setIsRetryingServer(true);
     await apiClient.checkHealth();
@@ -97,54 +151,263 @@ function CustomerApp() {
   };
 
   const { location, isSheetOpen, closeSheet, setLocation } = useLocation();
-  const { user, logout, isLoading: isAuthLoading, isAuthenticated } = useAuth();
+  const { user, logout, isLoading: isAuthLoading, isAuthenticated, sessionExpiredMessage } = useAuth();
 
-  // `silent` = background refresh: no loading spinner on the My Pickups tab.
-  const loadCustomerPickups = React.useCallback(async (silent = false) => {
-    if (!silent) setIsLoadingPickups(true);
-    try {
-      const res = await apiClient.get('/customer/pickups');
-      if (res.success && Array.isArray(res.data)) {
-        setMyPickups(res.data);
-      }
-    } catch {
-      // keep fallback
-    } finally {
-      if (!silent) setIsLoadingPickups(false);
-    }
-  }, []);
+  // One authoritative request, socket, and disconnected-only fallback for pickup lists.
+  const myPickupsRef = React.useRef<CustomerPickupRecord[]>([]);
+  const pickupRequestRef = React.useRef<{ promise: Promise<boolean> } | null>(null);
+  const pickupAbortRef = React.useRef<AbortController | null>(null);
+  const pickupRefreshQueuedRef = React.useRef(false);
+  const pickupLifecycleRef = React.useRef(0);
+  const pickupTabActiveRef = React.useRef(false);
 
-  // Keep the list fresh while the app is open, so the Home card appears the moment the executive arrives
-  // (alongside the push notification): once on opening, when the app comes back to the front, and every
-  // 15 seconds while a pickup is still open. No background polling when nothing is pending.
-  const myPickupsRef = React.useRef<any[]>([]);
-  myPickupsRef.current = myPickups;
   useEffect(() => {
-    if (currentStep !== 'app' || !isAuthenticated) return;
-    const FINISHED = ['COMPLETED', 'CANCELLED', 'FAILED'];
-    void loadCustomerPickups(true);
-    const timer = window.setInterval(() => {
-      const pending = myPickupsRef.current.some((p) => !FINISHED.includes(p.status));
-      if (pending && document.visibilityState === 'visible') void loadCustomerPickups(true);
-    }, 15000);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void loadCustomerPickups(true);
+    myPickupsRef.current = myPickups;
+  }, [myPickups]);
+
+  const loadCustomerPickups = React.useCallback(async (silent = false): Promise<boolean> => {
+    if (!isAuthenticated) return false;
+    const runningRequest = pickupRequestRef.current;
+    if (runningRequest) {
+      pickupRefreshQueuedRef.current = true;
+      return runningRequest.promise;
+    }
+
+    const generation = pickupLifecycleRef.current;
+    if (!silent) setIsLoadingPickups(true);
+    const task = (async () => {
+      let succeeded = false;
+      do {
+        pickupRefreshQueuedRef.current = false;
+        const controller = new AbortController();
+        pickupAbortRef.current = controller;
+        try {
+          const res = await apiClient.get<PickupItemData[]>('/customer/pickups', undefined, controller.signal);
+          if (generation !== pickupLifecycleRef.current) return false;
+          if (res.success && Array.isArray(res.data)) {
+            setMyPickups(res.data.map((pickup): CustomerPickupRecord => ({
+              ...pickup,
+              assignment: pickup.assignment
+                ? { employeeName: pickup.assignment.employeeName, employeeCode: pickup.assignment.employeeCode, employeeVerified: pickup.assignment.employeeVerified, employeePhotoUrl: pickup.assignment.employeePhotoUrl ?? undefined }
+                : undefined,
+            })));
+            succeeded = true;
+          } else {
+            succeeded = false;
+          }
+        } catch {
+          succeeded = false;
+        }
+      } while (pickupRefreshQueuedRef.current && generation === pickupLifecycleRef.current);
+      return succeeded;
+    })();
+    const request = { promise: task };
+    pickupRequestRef.current = request;
+    try {
+      return await task;
+    } finally {
+      if (pickupRequestRef.current === request) {
+        pickupRequestRef.current = null;
+        pickupAbortRef.current = null;
+        if (generation === pickupLifecycleRef.current && !silent) setIsLoadingPickups(false);
+      }
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (currentStep !== 'app' || !isAuthenticated) {
+      return;
+    }
+
+    const generation = ++pickupLifecycleRef.current;
+    let socket: Socket | null = null;
+    let disposed = false;
+    let cleanupSocket: () => void = () => {};
+    let connected = false;
+    let initialLoadSucceeded = false;
+    let failedFallbacks = 0;
+    let fallbackTimer: number | undefined;
+    const clearFallback = () => {
+      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
+      fallbackTimer = undefined;
     };
-    document.addEventListener('visibilitychange', onVisible);
+    const shouldFallback = () => !connected && navigator.onLine && document.visibilityState === 'visible' &&
+      (!initialLoadSucceeded || myPickupsRef.current.some((pickup) => !['COMPLETED', 'CANCELLED', 'FAILED'].includes(pickup.status)));
+    const scheduleFallback = (delay = 15000) => {
+      if (fallbackTimer !== undefined || !shouldFallback()) return;
+      fallbackTimer = window.setTimeout(async () => {
+        fallbackTimer = undefined;
+        if (!shouldFallback()) return;
+        const ok = await loadCustomerPickups(true);
+        if (generation !== pickupLifecycleRef.current) return;
+        if (ok) {
+          initialLoadSucceeded = true;
+          failedFallbacks = 0;
+        } else {
+          failedFallbacks += 1;
+        }
+        scheduleFallback(Math.min(15000 * (2 ** Math.min(failedFallbacks, 2)), 60000));
+      }, delay);
+    };
+    const refreshVisible = () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      void loadCustomerPickups(true).then((ok) => {
+        if (ok) initialLoadSucceeded = true;
+      });
+    };
+    const refreshSocketSession = () => {
+      if (navigator.onLine && document.visibilityState === 'visible') void apiClient.refreshSession();
+    };
+    const initializeSocket = async () => {
+      const token = await apiClient.getValidAccessToken();
+      if (disposed || !token) return;
+      socket = io(getSocketBaseUrl(), {
+        auth: { token: `Bearer ${token}` },
+        transports: ['websocket', 'polling'],
+        reconnectionAttempts: 10,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 15000,
+      });
+      const activeSocket = socket;
+      setPickupSocket(activeSocket);
+      window.dispatchEvent(new CustomEvent('aslikaata:catalog-socket-state', { detail: { connected: activeSocket.connected } }));
+
+    const onConnect = () => {
+      connected = true;
+      setPickupSocket(activeSocket);
+      window.dispatchEvent(new CustomEvent('aslikaata:catalog-socket-state', { detail: { connected: true } }));
+      window.dispatchEvent(new Event('aslikaata:catalog-reconcile'));
+      clearFallback();
+      refreshVisible();
+    };
+    const onDisconnect = (reason: string) => {
+      connected = false;
+      window.dispatchEvent(new CustomEvent('aslikaata:catalog-socket-state', { detail: { connected: false } }));
+      if (reason === 'io server disconnect') refreshSocketSession();
+      scheduleFallback();
+    };
+    const onConnectionError = () => {
+      connected = false;
+      window.dispatchEvent(new CustomEvent('aslikaata:catalog-socket-state', { detail: { connected: false } }));
+      scheduleFallback();
+    };
+    const onPickupUpdate = () => refreshVisible();
+    const onCatalogConfigurationChanged = (payload: { catalog?: string; revision?: number }) => {
+      window.dispatchEvent(new CustomEvent('aslikaata:catalog-configuration-changed', { detail: payload }));
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (!activeSocket.connected) {
+          void apiClient.getValidAccessToken().then((freshToken) => {
+            if (!disposed && freshToken) {
+              activeSocket.auth = { token: `Bearer ${freshToken}` };
+              activeSocket.connect();
+            }
+          });
+        }
+        refreshVisible();
+        scheduleFallback();
+      } else clearFallback();
+    };
+    const onOnline = () => {
+      if (!activeSocket.connected) {
+        void apiClient.getValidAccessToken().then((freshToken) => {
+          if (!disposed && freshToken) {
+            activeSocket.auth = { token: `Bearer ${freshToken}` };
+            activeSocket.connect();
+          }
+        });
+      }
+      refreshVisible();
+      scheduleFallback();
+    };
+    const onOffline = () => clearFallback();
+    const onTokenUpdated = async () => {
+      const updatedToken = await apiClient.getAccessToken();
+      if (disposed || !updatedToken) return;
+      activeSocket.auth = { token: `Bearer ${updatedToken}` };
+      connected = false;
+      activeSocket.disconnect();
+      if (navigator.onLine && document.visibilityState === 'visible') activeSocket.connect();
+      scheduleFallback();
+    };
+    const onSessionExpired = () => refreshSocketSession();
+
+    activeSocket.on('connect', onConnect);
+    activeSocket.on('disconnect', onDisconnect);
+    activeSocket.on('connect_error', onConnectionError);
+    activeSocket.on('pickup.status_changed', onPickupUpdate);
+    activeSocket.on('pickup.assigned', onPickupUpdate);
+    activeSocket.on('pickup.completed', onPickupUpdate);
+    activeSocket.on('catalog.configuration.changed', onCatalogConfigurationChanged);
+    activeSocket.on('session.expired', onSessionExpired);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('aslikaata:access-token-updated', onTokenUpdated);
+
+    cleanupSocket = () => {
+      activeSocket.off('connect', onConnect);
+      activeSocket.off('disconnect', onDisconnect);
+      activeSocket.off('connect_error', onConnectionError);
+      activeSocket.off('pickup.status_changed', onPickupUpdate);
+      activeSocket.off('pickup.assigned', onPickupUpdate);
+      activeSocket.off('pickup.completed', onPickupUpdate);
+      activeSocket.off('catalog.configuration.changed', onCatalogConfigurationChanged);
+      activeSocket.off('session.expired', onSessionExpired);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('aslikaata:access-token-updated', onTokenUpdated);
+    };
+
+    void loadCustomerPickups(false).then((ok) => {
+      if (generation !== pickupLifecycleRef.current) return;
+      initialLoadSucceeded = ok;
+      scheduleFallback();
+    });
+    };
+
+    void initializeSocket().catch(() => {
+      if (!disposed) scheduleFallback();
+    });
+
     return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      disposed = true;
+      pickupLifecycleRef.current += 1;
+      pickupRefreshQueuedRef.current = false;
+      pickupAbortRef.current?.abort();
+      pickupAbortRef.current = null;
+      pickupRequestRef.current = null;
+      clearFallback();
+      cleanupSocket();
+      if (socket) {
+        socket.disconnect();
+      }
     };
   }, [currentStep, isAuthenticated, loadCustomerPickups]);
 
+  useEffect(() => {
+    if (activeTab !== 'pickups') {
+      pickupTabActiveRef.current = false;
+      return;
+    }
+    if (pickupTabActiveRef.current || currentStep !== 'app' || !isAuthenticated) return;
+    pickupTabActiveRef.current = true;
+    void loadCustomerPickups(true);
+  }, [activeTab, currentStep, isAuthenticated, loadCustomerPickups]);
   // Push notifications (native app only): refresh when one arrives while the app is open,
   // and open the pickup when the user taps one.
   useEffect(() => {
-    const onReceived = () => void loadCustomerPickups(true);
+    const onReceived = (event: Event) => {
+      const data = (event as CustomEvent<Record<string, string | undefined>>).detail;
+      if (data?.audience === 'CUSTOMER') void loadCustomerPickups(true);
+    };
     window.addEventListener(PUSH_RECEIVED_EVENT, onReceived);
     const offOpen = onPushOpen(async (data) => {
+      if (data.audience !== 'CUSTOMER') return;
       if (!data.pickupId) return;
-      const res = await apiClient.get(`/customer/pickups/${data.pickupId}`);
+      const res = await apiClient.get<PickupDetailData>(`/customer/pickups/${data.pickupId}`);
       if (res.success && res.data) setSelectedPickupForDetails(res.data);
       else setActiveTab('pickups');
     });
@@ -155,17 +418,14 @@ function CustomerApp() {
   }, [loadCustomerPickups]);
 
   useEffect(() => {
-    if (activeTab === 'pickups') {
-      loadCustomerPickups();
-    }
-  }, [activeTab, loadCustomerPickups]);
-
-  useEffect(() => {
+    if (isAuthLoading) return;
+    let active = true;
+    const restoreInitialRoute = async () => {
     try {
       const onboarded = localStorage.getItem('aslikaata_onboarded');
       const locationSet = localStorage.getItem('aslikaata_location_set');
       const storedLocationRaw = localStorage.getItem('aslikaata_customer_location');
-      const storedToken = localStorage.getItem('aslikaata_customer_access_token');
+      const storedTokens = await apiClient.getSessionTokens();
       let storedLocation: Partial<LocationData> | null = null;
       try {
         storedLocation = storedLocationRaw ? JSON.parse(storedLocationRaw) : null;
@@ -179,21 +439,33 @@ function CustomerApp() {
         !!storedLocation.formattedAddress &&
         /^\d{6}$/.test(storedLocation.pincode || '');
 
+      if (!active) return;
       if (onboarded !== 'true') {
         setCurrentStep('onboarding');
       } else if (locationSet !== 'true' || !hasStoredLocation) {
         // A stale completion flag must never skip location collection when the
         // actual pre-login location snapshot is missing or incomplete.
         setCurrentStep('location');
-      } else if (!storedToken) {
+      } else if (!isAuthenticated || (!storedTokens.accessToken && !storedTokens.refreshToken)) {
         setCurrentStep('login');
       } else {
         setCurrentStep('app');
       }
     } catch {
-      setCurrentStep('onboarding');
+      if (active) setCurrentStep('login');
     }
-  }, []);
+    };
+    void restoreInitialRoute();
+    return () => { active = false; };
+  }, [isAuthLoading, isAuthenticated]);
+
+  useEffect(() => {
+    if (!sessionExpiredMessage) return;
+    setCurrentStep('login');
+    setActiveTab('home');
+    setMyPickups([]);
+    setSelectedPickupForDetails(null);
+  }, [sessionExpiredMessage]);
 
   useEffect(() => {
     if (!isAuthLoading && isAuthenticated && !user?.fullName && currentStep === 'app') {
@@ -216,8 +488,7 @@ function CustomerApp() {
     } catch {}
     setLocation(selectedLoc);
 
-    const token = localStorage.getItem('aslikaata_customer_access_token');
-    if (token) {
+    if (isAuthenticated) {
       setCurrentStep('app');
     } else {
       setCurrentStep('login');
@@ -248,6 +519,92 @@ function CustomerApp() {
     setCurrentStep('app');
   };
 
+  const handleNativeBack = useCallback((event?: NativeBackEvent) => {
+    if (currentStep === 'loading') return;
+    const focused = document.activeElement as HTMLElement | null;
+    if (focused?.matches('input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]')) {
+      focused.blur();
+      return;
+    }
+
+    const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'))
+      .filter((dialog) => dialog.getClientRects().length > 0);
+    const topDialog = dialogs.at(-1);
+    if (topDialog) {
+      topDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      return;
+    }
+
+    if (isSheetOpen) {
+      closeSheet();
+      return;
+    }
+    if (selectedPickupForDetails) {
+      setSelectedPickupForDetails(null);
+      return;
+    }
+    if (currentStep === 'otp') {
+      handleEditMobile();
+      return;
+    }
+    if (currentStep === 'personalize') {
+      setCurrentStep('app');
+      return;
+    }
+    if (currentStep === 'login') {
+      setCurrentStep('location');
+      return;
+    }
+    if (currentStep === 'location') {
+      setCurrentStep('onboarding');
+      return;
+    }
+    if (currentStep === 'onboarding') {
+      const app = (window as NativeBackWindow).Capacitor?.Plugins?.App;
+      if (app?.exitApp) void app.exitApp();
+      return;
+    }
+    if (activeTab === 'request') {
+      if (bookingState.step === 5) {
+        setBookingStep(1);
+        setActiveTab('pickups');
+      } else {
+        setActiveTab('home');
+      }
+      return;
+    }
+    if (activeTab === 'rates' && window.history.state?.customerCatalogProduct) {
+      window.history.back();
+      return;
+    }
+    if (activeTab !== 'home') {
+      setActiveTab('home');
+      return;
+    }
+
+    const app = (window as NativeBackWindow).Capacitor?.Plugins?.App;
+    if (event?.canGoBack) window.history.back();
+    else if (app?.exitApp) void app.exitApp();
+  }, [activeTab, bookingState.step, closeSheet, currentStep, handleEditMobile, isSheetOpen, selectedPickupForDetails, setBookingStep]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const app = (window as NativeBackWindow).Capacitor?.Plugins?.App;
+    if (!app?.addListener) return;
+
+    let active = true;
+    let listener: { remove: () => void } | undefined;
+    void app.addListener('backButton', handleNativeBack).then((handle) => {
+      if (!active) void handle.remove();
+      else listener = handle;
+    }).catch(() => undefined);
+
+    return () => {
+      active = false;
+      if (listener) void listener.remove();
+    };
+  }, [handleNativeBack]);
+
   // Global Server Down / Maintenance Screen
   if (isServerDown) {
     return (
@@ -266,7 +623,7 @@ function CustomerApp() {
         className="customer-screen relative w-full overflow-hidden bg-brand"
       >
         <Image
-          src="/onboarding/launch-splash.png"
+          src="/onboarding/launch-splash.webp"
           alt="ASLI KAATA — Real weight. Real value. Your scrap builds a cleaner tomorrow."
           fill
           preload
@@ -298,6 +655,7 @@ function CustomerApp() {
         onBack={() => setCurrentStep('location')}
         initialMobileNumber={pendingPhone}
         focusMobileOnMount={returningFromOtp}
+        sessionMessage={sessionExpiredMessage}
         onOtpSent={handleOtpSent}
       />
     );
@@ -330,9 +688,10 @@ function CustomerApp() {
   if (selectedPickupForDetails) {
     return (
       <PickupDetailsScreen
+        sharedSocket={pickupSocket}
         initialPickup={
           typeof selectedPickupForDetails === 'object'
-            ? selectedPickupForDetails
+            ? selectedPickupForDetails as PickupDetailData
             : null
         }
         pickupId={
@@ -368,7 +727,7 @@ function CustomerApp() {
             />
 
             <div className="px-4 pt-3">
-              <NearbyPickupBanner pickups={myPickups} onOpenDetails={(pickup) => setSelectedPickupForDetails(pickup)} />
+              <NearbyPickupBanner pickups={myPickups} onOpenDetails={(pickup) => setSelectedPickupForDetails(pickup as CustomerPickupRecord)} />
             </div>
 
             <div className="space-y-4 px-4 py-4 pb-6">
@@ -408,6 +767,7 @@ function CustomerApp() {
             initialCategoryId={catalogTarget?.categoryId}
             initialProductId={catalogTarget?.productId}
             navigationKey={catalogTarget}
+            onNavigationIntentConsumed={consumeCatalogProductIntent}
           />
         )}
 
@@ -416,7 +776,9 @@ function CustomerApp() {
           <BookingWizardModal
             onClose={() => setActiveTab('home')}
             onGoToPickups={(pickup) => {
-              setSelectedPickupForDetails(pickup || true);
+              setSelectedPickupForDetails(
+                pickup && typeof pickup === 'object' ? pickup as ConfirmedPickupSnapshot : true,
+              );
               setActiveTab('pickups');
             }}
             onGoToHome={() => setActiveTab('home')}
@@ -426,6 +788,8 @@ function CustomerApp() {
         {/* TAB 4: MY PICKUPS HUB (Image 5) */}
         {activeTab === 'pickups' && (
           <MyPickupsScreen
+            pickups={myPickups}
+            isLoading={isLoadingPickups}
             onOpenPickupDetails={(pickup) => setSelectedPickupForDetails(pickup)}
             onRequestNewPickup={() => setActiveTab('request')}
           />
@@ -436,6 +800,9 @@ function CustomerApp() {
           <ProfileScreen
             onLogout={() => {
               logout();
+              setMyPickups([]);
+              setIsLoadingPickups(false);
+              setPickupSocket(null);
               setCurrentStep('login');
             }}
           />
@@ -443,7 +810,7 @@ function CustomerApp() {
       </main>
 
       {/* Persistent Bottom Navigation Bar */}
-      {activeTab !== 'request' && <BottomNavbar activeTab={activeTab} onTabChange={setActiveTab} />}
+      {activeTab !== 'request' && <BottomNavbar activeTab={activeTab} onTabChange={handleMainNavigation} />}
 
       {/* Manual Locality Selection Bottom Sheet Modal */}
       <LocationBottomSheetModal

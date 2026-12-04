@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { ChevronRight, CircleCheck, ClipboardCheck, PackageCheck, QrCode, Wallet, X } from 'lucide-react';
-import { Button, DialogSurface } from '../ui';
-import { PickupQrCard } from '../tracking/PickupQrCard';
+import React, { useEffect, useRef, useState } from 'react';
+import { BadgeCheck, ChevronRight, CircleCheck, ClipboardCheck, PackageCheck, QrCode, Wallet } from 'lucide-react';
+import { Button } from '../ui';
+import { PickupQrCard, type PickupQrCardHandle } from '../tracking/PickupQrCard';
 import { apiClient } from '../../lib/api-client';
 
 interface PickupItemSnapshot {
@@ -17,7 +16,7 @@ interface HomePickup {
   id?: string;
   pickupCode?: string;
   status: string;
-  assignment?: { employeeName?: string; employeePhotoUrl?: string } | null;
+  assignment?: { employeeName?: string; employeeCode?: string; employeeVerified?: boolean; employeePhotoUrl?: string | null } | null;
   items?: PickupItemSnapshot[];
   totals?: { netWeightGrams?: number; totalAmount?: number };
   confirmation?: { summaryHash?: string | null };
@@ -31,25 +30,26 @@ interface NearbyPickupBannerProps {
 }
 
 type PaymentState = { payoutStatus?: string; truthfulPaymentStatus?: string; amountPaise?: number | null; method?: string | null; canContinueJourney?: boolean; loadFailed?: boolean };
-const DEFAULT_AVATAR = '/illustrations/smiling-courier-green-avatar.png';
+const DEFAULT_AVATAR = '/illustrations/smiling-courier-green-avatar.webp';
 const idOf = (pickup: HomePickup) => String(pickup._id || pickup.id || '');
 const executiveOf = (pickup: HomePickup) => pickup.assignment?.employeeName?.trim() || 'Your pickup executive';
 const COLLECTION_STATUSES = new Set(['VERIFIED', 'IN_PROGRESS', 'MEASURED']);
-const SUMMARY_STATUSES = new Set(['SUMMARY_READY', 'CUSTOMER_CONFIRMED', 'PAYMENT_PENDING', 'SETTLED']);
+const SUMMARY_STATUSES = new Set(['SUMMARY_READY']);
+const PAYMENT_STAGE_STATUSES = new Set(['CUSTOMER_CONFIRMED', 'PAYMENT_PENDING', 'SETTLED', 'COMPLETED']);
 
-function ExecutivePhoto({ url }: { url?: string }) {
+function ExecutivePhoto({ url, compact = false }: { url?: string | null; compact?: boolean }) {
   const [failed, setFailed] = useState(false);
   // A changed source remounts this component via its key in the caller.
-  return <img src={!failed && url ? url : DEFAULT_AVATAR} onError={() => setFailed(true)} alt="Pickup executive" className="h-[68px] w-[68px] shrink-0 rounded-full bg-white object-cover" />;
+  return <img src={!failed && url ? url : DEFAULT_AVATAR} onError={() => setFailed(true)} alt="Pickup executive" className={`${compact ? 'h-11 w-11' : 'h-[68px] w-[68px]'} shrink-0 rounded-full bg-white object-cover`} />;
 }
 
-function LifecycleCard({ pickup, stage, payment, onAction, onQr }: {
+function LifecycleCard({ pickup, stage, payment, onAction }: {
   pickup: HomePickup;
   stage: 'arrival' | 'collection' | 'summary' | 'payment';
   payment?: PaymentState;
   onAction: () => void;
-  onQr: () => void;
 }) {
+  const qrRef = useRef<PickupQrCardHandle>(null);
   const donated = stage === 'payment' && payment?.method === 'DONATE' && payment?.canContinueJourney === true;
   const paid = payment?.canContinueJourney === true && payment.payoutStatus === 'CONFIRMED'
     && (!payment.truthfulPaymentStatus || payment.truthfulPaymentStatus === 'SUCCESSFUL');
@@ -75,18 +75,21 @@ function LifecycleCard({ pickup, stage, payment, onAction, onQr }: {
   const action = stage === 'collection' ? 'View collection' : stage === 'summary' ? 'Review summary & OTP'
     : stage === 'payment' ? (paid ? 'View transaction details' : 'View payment details') : 'View pickup';
 
-  return <article className="overflow-hidden rounded-[15px] border border-[#DCE7DF] bg-[#FEFEFE]">
+  return <>
+  <article className="overflow-hidden rounded-[15px] border border-[#DCE7DF] bg-[#FEFEFE]">
     <div className={`${bankProcessing ? 'bg-[#FFF8E3]' : 'bg-[#EAF4EC]'} p-3`}>
       <div className="flex items-center justify-between gap-2 text-[11px] leading-4">
         <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#1B5E3A]"><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#299653]" />{status}</span>
         <span className="shrink-0 text-[#74847A]">#{pickup.pickupCode}</span>
       </div>
       <div className="mt-2.5 flex items-center gap-3">
-        {stage === 'arrival' ? <ExecutivePhoto key={pickup.assignment?.employeePhotoUrl || DEFAULT_AVATAR} url={pickup.assignment?.employeePhotoUrl} />
+        {stage === 'arrival' || stage === 'collection' || stage === 'summary'
+          ? <ExecutivePhoto key={pickup.assignment?.employeePhotoUrl || DEFAULT_AVATAR} url={pickup.assignment?.employeePhotoUrl} compact={stage !== 'arrival'} />
           : <span className="flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full bg-[#1B5E3A] text-white"><Icon size={29} strokeWidth={1.8} /></span>}
         <div className="min-w-0">
           <h3 className="text-[16px] font-bold leading-5 text-[#1B5E3A]">{title}</h3>
           <p className="mt-1 text-[13px] font-semibold leading-4 text-[#304A39]">{stage === 'payment' ? (paid ? 'Payment completed successfully' : 'Collection successfully verified') : executiveOf(pickup)}</p>
+          {stage !== 'payment' && pickup.assignment?.employeeCode && <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#5B7062]">Employee ID: <span className="font-mono font-bold text-[#304A39]">{pickup.assignment.employeeCode}</span>{pickup.assignment.employeeVerified && <span className="inline-flex items-center gap-0.5 font-semibold text-[#1B5E3A]"><BadgeCheck size={13} /> Verified</span>}</p>}
           <p className="mt-1 text-[12px] leading-[17px] text-[#5B7062]">{guidance}</p>
         </div>
       </div>
@@ -99,11 +102,19 @@ function LifecycleCard({ pickup, stage, payment, onAction, onQr }: {
     </div>
     <div className="flex gap-2 p-3">
       {stage === 'arrival' ? <>
-        <Button type="button" onClick={onQr} className="flex h-11 min-w-0 flex-[2] items-center justify-center gap-2 rounded-[11px] bg-[#1B5E3A] px-2 text-[13px] font-semibold text-white"><QrCode size={17} />Show QR code</Button>
+        <Button type="button" onClick={() => qrRef.current?.open()} className="flex h-11 min-w-0 flex-[2] items-center justify-center gap-2 rounded-[11px] bg-[#1B5E3A] px-2 text-[13px] font-semibold text-white"><QrCode size={17} />Show QR code</Button>
         <Button type="button" onClick={onAction} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-[11px] bg-[#EAF4EC] text-[13px] font-semibold text-[#1B5E3A]">Details<ChevronRight size={15} /></Button>
       </> : <Button type="button" onClick={onAction} className="flex h-11 w-full items-center justify-center gap-2 rounded-[11px] bg-[#1B5E3A] text-[13px] font-semibold text-white"><PackageCheck size={16} />{action}<ChevronRight size={15} /></Button>}
     </div>
-  </article>;
+  </article>
+  {stage === 'arrival' && <PickupQrCard
+    ref={qrRef}
+    pickupId={idOf(pickup)}
+    pickupCode={pickup.pickupCode || ''}
+    status={pickup.status}
+    showTrigger={false}
+  />}
+  </>;
 }
 
 // A committed completion is shown briefly once per customer device. The timestamp is
@@ -134,13 +145,12 @@ function CompletedLifecycleCard({ pickup, payment, onAction }: {
     return () => window.clearTimeout(timer);
   }, [expired, key, successful]);
   if (successful && expired) return null;
-  return <LifecycleCard pickup={pickup} stage="payment" payment={payment} onAction={onAction} onQr={() => undefined} />;
+  return <LifecycleCard pickup={pickup} stage="payment" payment={payment} onAction={onAction} />;
 }
 
 export const NearbyPickupBanner: React.FC<NearbyPickupBannerProps> = ({ pickups, onOpenDetails }) => {
-  const [qrPickupId, setQrPickupId] = useState<string | null>(null);
   const [payments, setPayments] = useState<Record<string, PaymentState>>({});
-  const completedPickupIds = pickups.filter((p) => p.status === 'COMPLETED')
+  const completedPickupIds = pickups.filter((p) => PAYMENT_STAGE_STATUSES.has(p.status))
     .slice(0, 10).map(idOf).filter(Boolean);
   const completedIds = completedPickupIds.join(',');
   useEffect(() => {
@@ -158,7 +168,6 @@ export const NearbyPickupBanner: React.FC<NearbyPickupBannerProps> = ({ pickups,
     return () => { active = false; window.clearInterval(timer); };
   }, [completedIds]);
 
-  const qrPickup = pickups.find((p) => idOf(p) === qrPickupId && p.status === 'ARRIVED');
   const visible = pickups.filter((p) => p.status === 'ARRIVED' || COLLECTION_STATUSES.has(p.status) || SUMMARY_STATUSES.has(p.status)
     || (p.status === 'COMPLETED' && completedPickupIds.includes(idOf(p))));
   if (!visible.length) return null;
@@ -170,13 +179,7 @@ export const NearbyPickupBanner: React.FC<NearbyPickupBannerProps> = ({ pickups,
       ? <CompletedLifecycleCard key={idOf(pickup)} pickup={pickup} payment={payments[idOf(pickup)]}
           onAction={() => onOpenDetails(pickup)} />
       : <LifecycleCard key={idOf(pickup)} pickup={pickup} stage={stage} payment={payments[idOf(pickup)]}
-          onAction={() => onOpenDetails(pickup)} onQr={() => setQrPickupId(idOf(pickup))} />;
+          onAction={() => onOpenDetails(pickup)} />;
   })}
-    {qrPickup && typeof document !== 'undefined' && createPortal(<div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 sm:items-center" role="dialog" aria-label="Pickup QR code">
-      <DialogSurface onClose={() => setQrPickupId(null)} label="Pickup QR code" className="customer-modal-panel max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl">
-        <div className="flex items-center justify-between"><div><p className="text-[11px] text-slate-500">Pickup #{qrPickup.pickupCode}</p><h3 className="text-lg font-bold">Show this to {executiveOf(qrPickup)}</h3></div><Button type="button" onClick={() => setQrPickupId(null)} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100"><X size={17} /></Button></div>
-        <PickupQrCard pickupId={idOf(qrPickup)} pickupCode={qrPickup.pickupCode || ''} status={qrPickup.status} emphasized />
-      </DialogSurface>
-    </div>, document.getElementById('customer-mobile-shell') || document.body)}
   </div>;
 };

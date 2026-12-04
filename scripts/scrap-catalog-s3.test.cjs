@@ -70,8 +70,9 @@ test('S3: Catalogue price labels include valid KG, fixed PCS and range PCS rates
   assert.equal(catalogRateLabel({ pricingModel: 'RANGE_PER_PIECE', ratePerKgPaise: 0, minimumPerPiecePaise: 3000, maximumPerPiecePaise: 2000 }, formatPaiseRate), null);
 
   const screen = fs.readFileSync(path.resolve(__dirname, '..', 'src/components/catalog/ScrapRatesScreen.tsx'), 'utf8');
-  assert.match(screen, /selectable: product\.unit === 'KG'/);
-  assert.match(screen, /if \(!item\.selectable\) return/);
+  assert.match(screen, /catalogRateLabel\(\{ \.\.\.product, pricingModel \}, formatPaiseRate\)/);
+  assert.match(screen, /configuredRateLabel\?\.formattedPrice \?\? 'Rate unavailable'/);
+  assert.doesNotMatch(screen, /onBookPickup\(/);
 });
 
 test('S3: Category-only booking omits an empty productIds array', () => {

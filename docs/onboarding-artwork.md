@@ -1,6 +1,6 @@
 # Customer onboarding illustrations
 
-Generated with the built-in imagegen tool using the user's attached four-screen onboarding image as a style/composition reference. Saved project asset: `public/onboarding/feature-illustrations.png`. The original generated image is retained in the tool's generated-images directory.
+Generated with the built-in imagegen tool using the user's attached four-screen onboarding image as a style/composition reference. The generated `feature-illustrations.png` atlas was removed from the production app after confirming no application code referenced it. The original generated image is retained in the tool's generated-images directory.
 
 The asset is a square 2-by-2 atlas: top left pricing, top right scheduling, bottom left doorstep collection, bottom right cleaner city. CSS background positions select a quadrant without requiring separate image downloads. Headings, descriptions, navigation, benefit icons, and calls to action are live React UI. Illustrated phone screens are explanatory artwork and do not display actual catalogue prices.
 

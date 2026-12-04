@@ -33,14 +33,16 @@ export function BookingSuccessStep({ onGoToPickups, onGoToHome }: { onGoToPickup
     try {
       const response = await apiClient.patch(`/customer/pickups/${encodeURIComponent(id)}/preparation`, { tools, remarks });
       if (!response.success) { setNotice(getApiErrorMessage(response.error, 'Could not update details. Please retry.')); return; }
-      setConfirmedPickup({ ...pickup, ...(response.data || {}), preparation: { ...pickup.preparation, tools: [...tools], remarks } });
-      setNotice('Pickup details updated.');
+      const saved = { ...pickup, ...(response.data || {}), preparation: { ...pickup.preparation, tools: [...tools], remarks } };
+      setConfirmedPickup(saved);
+      resetBooking();
+      onGoToPickups(saved);
     } catch { setNotice('Could not update details. Your changes are still here; please retry.'); }
     finally { pending.current = false; setBusy(false); }
   };
   return (
-    <div className="min-h-full bg-[#F5F6F5] flex flex-col">
-      <div className="flex-1 px-4 py-4 space-y-4 max-w-md mx-auto w-full pb-28">
+    <div className="h-full overflow-y-auto overscroll-contain bg-[#F5F6F5] flex flex-col">
+      <div className="flex-1 px-4 py-4 space-y-4 max-w-md mx-auto w-full pb-[calc(7rem+env(safe-area-inset-bottom,0px))]">
         {/* 2.1 Compact Green Confirmation Banner */}
         <div className="w-full rounded-2xl bg-[#1B5E3A] text-white px-4 py-3.5 flex items-center gap-3">
           <span className="w-8 h-8 rounded-full bg-white text-[#1B5E3A] flex items-center justify-center shrink-0">
@@ -141,7 +143,7 @@ export function BookingSuccessStep({ onGoToPickups, onGoToHome }: { onGoToPickup
         <div className="space-y-2.5 pt-1">
           <button
             type="button"
-            disabled={busy || !(pickup?._id || pickup?.id)}
+            disabled={busy || !(pickup?._id || pickup?.id) || (!remarks.trim() && tools.length === 0)}
             onClick={() => void save()}
             className="w-full h-12 rounded-xl bg-[#1B5E3A] hover:bg-[#154A2E] text-white text-[14px] font-bold transition-colors disabled:opacity-60"
           >
@@ -157,7 +159,7 @@ export function BookingSuccessStep({ onGoToPickups, onGoToHome }: { onGoToPickup
             }}
             className="w-full h-12 rounded-xl bg-[#FEFEFE] border border-[#1B5E3A] text-[#1B5E3A] text-[14px] font-bold hover:bg-[#E8F3EC] transition-colors"
           >
-            Go to Pickups
+            Skip
           </button>
         </div>
       </div>

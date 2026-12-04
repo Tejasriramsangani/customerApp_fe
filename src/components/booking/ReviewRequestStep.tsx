@@ -160,6 +160,7 @@ export const ReviewRequestStep: React.FC<ReviewRequestStepProps> = ({
       scheduledDate: state.selectedDate,
       timeSlotId: finalSlotId,
       estimatedWeightRangeId: finalWeightRangeId,
+      estimatedWeightRangeRevision: state.selectedWeightRangeRevision,
       categoryIds: finalCategoryIds,
       ...optionalProductIdsPayload(state.selectedProductIds),
       settlementPreference: state.paymentPreference,

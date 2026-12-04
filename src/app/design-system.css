@@ -179,7 +179,7 @@
   tbody tr { transition: background-color var(--transition-fast); }
   tbody tr:hover { background-color: var(--background-secondary); }
   td.data-value, th.data-value { text-align: right; }
-  ::selection { background: var(--color-signature-gold); color: var(--color-ink); }
+  ::selection { background: rgb(27 94 58 / 20%); color: var(--color-ink); }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: var(--radius-full); }
 }

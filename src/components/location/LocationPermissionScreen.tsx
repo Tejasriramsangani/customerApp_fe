@@ -36,7 +36,7 @@ export const LocationPermissionScreen: React.FC<LocationPermissionScreenProps> =
     <section className={styles.screen} aria-labelledby="location-access-heading">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} className={styles.illustration}>
         <Image
-          src="/onboarding/location-pickup.png"
+          src="/onboarding/location-pickup.webp"
           alt="A yellow and green scrap collection auto beneath a location pin in a leafy residential neighborhood."
           fill
           sizes="(max-width: 430px) 100vw, 430px"

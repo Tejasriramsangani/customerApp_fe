@@ -9,7 +9,27 @@ function load(file, globals = {}) {
   const code = ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
-  new vm.Script(code).runInNewContext({ module: sandboxModule, exports: sandboxModule.exports, structuredClone, Headers, FormData, ...globals });
+  class TestSessionTokenStore {
+    async getTokens() { return { accessToken: null, refreshToken: null }; }
+    async setTokens() {}
+    async clear() {}
+  }
+  const injectedRequire = globals.require;
+  const requireShim = (specifier) => {
+    if (specifier === './session-token-store') return { SessionTokenStore: TestSessionTokenStore };
+    if (specifier === '../lib/session-activity') return { installSessionActivityTracking: () => () => {} };
+    if (injectedRequire) return injectedRequire(specifier);
+    return require(specifier);
+  };
+  new vm.Script(code).runInNewContext({
+    module: sandboxModule,
+    exports: sandboxModule.exports,
+    structuredClone,
+    Headers,
+    FormData,
+    ...globals,
+    require: requireShim,
+  });
   return sandboxModule.exports;
 }
 test('preview refuses production, staging, hosted execution, missing flag and weak secrets', () => {
@@ -60,7 +80,7 @@ test('normal dev origin and production cannot install preview transport', () => 
     assert.throws(() => apiClient.installUiPreview(async () => ({})));
   }
 });
-test('preview context has no JWT or authenticated session and refuses login', () => {
+test('preview context has no JWT or authenticated session and refuses login', async () => {
   const React = require('react'), { renderToString } = require('react-dom/server');
   const { previewUser } = load('src/lib/ui-preview-data.ts');
   const context = load('src/context/AuthContext.tsx', { require: name => {
@@ -72,7 +92,7 @@ test('preview context has no JWT or authenticated session and refuses login', ()
   function Child() { observed = context.useAuth(); return null; }
   renderToString(React.createElement(context.AuthProvider, { previewUser }, React.createElement(Child)));
   assert.equal(observed.isAuthenticated, false); assert.equal(observed.accessToken, null);
-  assert.throws(() => observed.login('invalid', '', previewUser), /does not authenticate/);
+  await assert.rejects(observed.login('invalid', '', previewUser), /does not authenticate/);
 });
 test('production preview route returns not found before rendering', () => {
   const { default: Page } = load('src/app/ui-preview/page.tsx', { process: { env: { NODE_ENV: 'production' } }, require: name => {

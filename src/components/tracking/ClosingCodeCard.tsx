@@ -69,33 +69,24 @@ export const ClosingCodeCard: React.FC<ClosingCodeCardProps> = ({ pickupId, pick
 
   return (
     <div className="w-full rounded-2xl border border-[#DCE7DF] bg-[#EAF4EC] p-4 space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <KeyRound className="w-4 h-4 text-emerald-800" />
-            Collection confirmation OTP
-          </div>
-          <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-            {authorization?.purpose === 'ONLINE_PAYOUT_AUTHORIZATION' || paymentMethod === 'BANK_TRANSFER'
-              ? 'Review your scrap summary and share the OTP to confirm your collection and proceed with payment. The transfer is not yet confirmed.'
-              : paymentMethod === 'DONATE'
-                ? 'Review your scrap summary and confirm your donation choice before sharing the OTP.'
-                : 'Review your scrap summary and confirm that you have received the full payment before sharing the OTP.'}
-          </p>
-        </div>
+      <div className="flex items-center gap-2 text-sm font-bold text-[#202B24]">
+        <KeyRound className="h-4 w-4 text-[#1B5E3A]" />
+        Collection confirmation
       </div>
 
       <label className="flex items-start gap-2 rounded-xl bg-white p-3 text-xs leading-5 text-[#304A39]">
         <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} className="mt-1 accent-[#1B5E3A]" />
-        <span>{paymentMethod === 'BANK_TRANSFER'
+        <span>{paymentMethod === 'BANK_TRANSFER' || authorization?.purpose === 'ONLINE_PAYOUT_AUTHORIZATION'
           ? 'I have reviewed the final scrap summary and authorize the payment workflow.'
           : paymentMethod === 'DONATE'
-            ? 'I have reviewed the final scrap summary and confirm my donation choice.'
-            : 'I have reviewed the final scrap summary and received the full payment.'}</span>
+            ? 'I reviewed the final amount and confirm my donation choice.'
+            : paymentMethod === 'UPI'
+              ? 'I have reviewed the final amount and received the full UPI payment.'
+              : 'I have reviewed the final amount and received the full cash payment.'}</span>
       </label>
       {!code && delivery !== 'SMS' && <Button type="button" onClick={() => void load()} disabled={loading || !acknowledged}
         className="w-full rounded-xl bg-[#1B5E3A] py-3 text-sm font-semibold text-white disabled:opacity-50">
-        {loading ? 'Requesting code…' : 'Get completion code'}
+        {loading ? 'Preparing code…' : 'Show Confirmation Code'}
       </Button>}
 
       {loading && !code ? (

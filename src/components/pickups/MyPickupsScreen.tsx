@@ -1,16 +1,16 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { io, type Socket } from 'socket.io-client';
+import React, { useMemo, useState } from 'react';
 import { Package } from 'lucide-react';
 import { Button } from '../ui';
 import { PickupCard, type PickupItemData } from './PickupCard';
 import { EmptyCancelledState } from './EmptyCancelledState';
-import { apiClient, getSocketBaseUrl } from '../../lib/api-client';
 
 export type PickupTab = 'active' | 'completed' | 'cancelled';
 
 interface MyPickupsScreenProps {
+  pickups: PickupItemData[];
+  isLoading: boolean;
   onOpenPickupDetails: (pickup: PickupItemData) => void;
   onRequestNewPickup: () => void;
 }
@@ -33,83 +33,19 @@ const COMPLETED_STATUSES = new Set(['COMPLETED', 'SETTLED', 'OTP_VERIFIED', 'INV
 const CANCELLED_STATUSES = new Set(['CANCELLED', 'FAILED']);
 
 export const MyPickupsScreen: React.FC<MyPickupsScreenProps> = ({
+  pickups,
+  isLoading,
   onOpenPickupDetails,
   onRequestNewPickup,
 }) => {
   const [activeTab, setActiveTab] = useState<PickupTab>('active');
-  const [livePickups, setLivePickups] = useState<PickupItemData[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const fetchSeqRef = useRef(0);
-
-  const fetchPickups = useCallback(async (silent = false) => {
-    const seq = ++fetchSeqRef.current;
-    if (!silent) setIsLoading(true);
-    try {
-      const res = await apiClient.get<PickupItemData[]>('/customer/pickups');
-      if (seq !== fetchSeqRef.current) return;
-      if (res.success && Array.isArray(res.data)) {
-        const mapped: PickupItemData[] = res.data.map((item) => ({
-          ...item,
-          id: item._id || item.id,
-          pickupCode: item.pickupCode || '—',
-          status: item.status || 'REQUESTED',
-          scheduledDate: item.scheduledDate || '',
-        }));
-        setLivePickups(mapped);
-      }
-    } catch {
-      // Preserve existing state on transient error
-    } finally {
-      if (seq === fetchSeqRef.current) setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => void fetchPickups(true));
-  }, [fetchPickups]);
-
-  // Real-time Socket.IO + foreground/network sync + fallback polling when disconnected
-  useEffect(() => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('aslikaata_customer_access_token') : null;
-    const socket: Socket = io(getSocketBaseUrl(), {
-      auth: { token: token ? `Bearer ${token}` : '' },
-      transports: ['websocket', 'polling'],
-      autoConnect: true,
-    });
-
-    let connected = false;
-    const onSync = () => void fetchPickups(true);
-
-    socket.on('connect', () => {
-      connected = true;
-      onSync();
-    });
-    socket.on('disconnect', () => {
-      connected = false;
-    });
-    socket.on('pickup.status_changed', onSync);
-    socket.on('pickup.assigned', onSync);
-    socket.on('pickup.completed', onSync);
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') onSync();
-    };
-    const onOnline = () => onSync();
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('online', onOnline);
-
-    const fallbackTimer = window.setInterval(() => {
-      if (!connected && document.visibilityState === 'visible') onSync();
-    }, 15_000);
-
-    return () => {
-      window.clearInterval(fallbackTimer);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('online', onOnline);
-      socket.disconnect();
-    };
-  }, [fetchPickups]);
-
+  const livePickups = useMemo<PickupItemData[]>(() => pickups.map((item) => ({
+    ...item,
+    id: item._id || item.id,
+    pickupCode: item.pickupCode || '—',
+    status: item.status || 'REQUESTED',
+    scheduledDate: item.scheduledDate || '',
+  })), [pickups]);
   const activeList = useMemo(() => livePickups.filter((p) => ACTIVE_STATUSES.has(p.status)), [livePickups]);
   const completedList = useMemo(() => livePickups.filter((p) => COMPLETED_STATUSES.has(p.status)), [livePickups]);
   const cancelledList = useMemo(() => livePickups.filter((p) => CANCELLED_STATUSES.has(p.status)), [livePickups]);

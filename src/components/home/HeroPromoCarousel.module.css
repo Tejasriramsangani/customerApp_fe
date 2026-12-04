@@ -41,6 +41,12 @@
 
 .ctaHitArea:focus-visible { outline: 3px solid #1b5e3a; outline-offset: 2px; }
 
+.pagination { display: flex; min-height: 24px; align-items: center; justify-content: center; gap: 5px; padding: 2px 0; }
+.dotButton { display: grid; width: 24px; height: 24px; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.dotButton:focus-visible { outline: 2px solid #1b5e3a; outline-offset: -2px; border-radius: 999px; }
+.dot { display: block; width: 6px; height: 6px; border-radius: 999px; background: #c9d1cb; transition: width 180ms ease, background-color 180ms ease; }
+.activeDot { width: 17px; background: #1b5e3a; }
+
 @media (prefers-reduced-motion: reduce) {
-  .track { transition: none; }
+  .track, .dot { transition: none; }
 }

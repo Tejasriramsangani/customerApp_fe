@@ -121,3 +121,29 @@
 .noProducts{margin:0;color:#68766d;font:400 11px/16px 'OpenAI Sans',sans-serif}
 .chipGrid .activeChip{background:#1b5e3a;border-color:#1b5e3a;color:#fff;font-weight:500}
 .vehicleCopy small,.categoryCopy small{font-family:'OpenAI Sans',var(--font-body),sans-serif}
+
+/* Compact two-choice vehicle picker and payment controls for the live booking flow. */
+.vehicleGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0}
+.vehicleCard{min-width:0;min-height:82px;height:auto;grid-template-columns:34px minmax(0,1fr);gap:7px;padding:9px 8px;text-align:left}
+.smallVehicle,.largeVehicle{width:34px;height:38px;display:grid;place-items:center;color:var(--color-brand-green,#1b5e3a)}
+.smallVehicle svg,.largeVehicle svg{width:30px;height:30px;stroke-width:1.8}
+.vehicleCopy{min-width:0;padding:0 8px 0 0;gap:2px}
+.vehicleCopy strong{overflow-wrap:normal;padding:0;color:var(--text-primary,#17251d);font:700 13px/17px var(--font-heading),Manrope,sans-serif}
+.vehicleCopy small{display:block;white-space:normal;overflow-wrap:normal;color:var(--text-secondary,#66736b);font:500 11px/14px var(--font-body),'OpenAI Sans',sans-serif}
+.selectionCheck{position:absolute;top:5px;right:5px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--color-brand-green,#1b5e3a);color:#fff;pointer-events:none}
+.selectionCheck svg{width:10px;height:10px;stroke-width:3}
+.paymentOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.paymentOption{display:flex;min-width:0;min-height:48px;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border-default,#dde5df);border-radius:12px;background:#fff;color:var(--text-secondary,#66736b);font:600 13px/18px var(--font-body),'OpenAI Sans',sans-serif}
+.paymentOption svg{width:17px;height:17px;flex:none}
+.paymentOptionActive{border-color:var(--color-brand-green,#1b5e3a);background:var(--color-soft-green,#e8f2ec);color:var(--color-brand-green,#1b5e3a)}
+.paymentField{display:grid;gap:6px;margin-top:12px;color:var(--text-primary,#17251d);font:600 13px/18px var(--font-body),'OpenAI Sans',sans-serif}
+.paymentField input,.paymentField select{width:100%;min-height:46px;border:1px solid var(--border-default,#dde5df);border-radius:11px;background:#fff;padding:10px 12px;color:var(--text-primary,#17251d);font:400 16px/22px var(--font-body),'OpenAI Sans',sans-serif;outline:none}
+.paymentField input:focus-visible,.paymentField select:focus-visible{border-color:var(--color-brand-green,#1b5e3a);outline:2px solid color-mix(in srgb,var(--color-brand-green,#1b5e3a) 25%,transparent);outline-offset:1px}
+.paymentField input[aria-invalid="true"]{border-color:#b54747}
+.paymentError{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;color:#8d3434;font:500 12px/17px var(--font-body),'OpenAI Sans',sans-serif}
+.paymentError button{min-width:44px;min-height:44px;color:var(--color-brand-green,#1b5e3a);font-weight:700;text-decoration:underline}
+.footer{display:flex;justify-content:center;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));border-top:0;background:transparent;pointer-events:none}
+.submit{width:min(100%,280px);min-width:220px;height:50px;border-radius:999px;box-shadow:0 3px 12px rgb(27 94 58 / 18%);pointer-events:auto}
+.submit:disabled{background:#dce4de;color:#78847c;box-shadow:none}
+@media(max-width:340px){.vehicleGrid{gap:6px}.vehicleCard{grid-template-columns:28px minmax(0,1fr);gap:5px;padding-inline:6px}.smallVehicle,.largeVehicle{width:28px}.smallVehicle svg,.largeVehicle svg{width:26px;height:26px}.vehicleCopy strong{font-size:12px}.vehicleCopy small{font-size:10px;line-height:13px}}
+@media(prefers-reduced-motion:reduce){.submit{transition:none}}

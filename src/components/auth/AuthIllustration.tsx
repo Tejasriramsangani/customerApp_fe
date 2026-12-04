@@ -15,6 +15,6 @@ export function AuthIllustration({ kind }: {
     </svg>
   </div>;
     return <div className={kind === 'avatar' ? styles.avatar : styles.loginHero}>
-    <Image src={kind === 'avatar' ? '/onboarding/Trusted Recycling Collection Crew.png' : '/auth/login-vijayawada-pickup.png'} alt={kind === 'avatar' ? 'Friendly ASLI KAATA collection professional' : 'ASLI KAATA scrap collection vehicle and driver in Vijayawada'} fill sizes="(max-width: 430px) 100vw, 430px" loading="eager" className={kind === 'avatar' ? styles.avatarImage : styles.loginReferenceImage}/>
+    <Image src={kind === 'avatar' ? '/onboarding/Trusted Recycling Collection Crew.webp' : '/auth/login-vijayawada-pickup.webp'} alt={kind === 'avatar' ? 'Friendly ASLI KAATA collection professional' : 'ASLI KAATA scrap collection vehicle and driver in Vijayawada'} fill sizes="(max-width: 430px) 100vw, 430px" loading="eager" className={kind === 'avatar' ? styles.avatarImage : styles.loginReferenceImage}/>
   </div>;
 }

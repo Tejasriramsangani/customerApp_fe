@@ -16,17 +16,32 @@ export function useSavedAddresses(enabled = true) {
   const refresh = useCallback(async () => {
     const request = ++sequence.current;
     if (!owner) { setResult({ owner: "", list: [], loaded: true, error: "" }); return []; }
-    try {
-      const response = await apiClient.get<SavedAddress[]>("/customer/addresses");
-      if (request !== sequence.current || currentOwner.current !== owner) return [];
-      if (!response.success || !Array.isArray(response.data)) throw new Error();
-      setResult({ owner, list: response.data, loaded: true, error: "" });
-      return response.data;
-    } catch {
-      if (request === sequence.current && currentOwner.current === owner)
-        setResult(previous => ({ owner, list: previous.owner === owner ? previous.list : [], loaded: true, error: "Could not load your saved addresses. Please retry." }));
-      return [];
+    const delays = [0, 400, 1000];
+    for (let attempt = 0; attempt < delays.length; attempt++) {
+      if (delays[attempt] > 0) {
+        await new Promise((r) => window.setTimeout(r, delays[attempt]));
+        if (request !== sequence.current || currentOwner.current !== owner) return [];
+      }
+      try {
+        const response = await apiClient.get<SavedAddress[]>("/customer/addresses");
+        if (request !== sequence.current || currentOwner.current !== owner) return [];
+        if (response.success && Array.isArray(response.data)) {
+          setResult({ owner, list: response.data, loaded: true, error: "" });
+          return response.data;
+        }
+      } catch {
+        // Retry on transient failure
+      }
     }
+    if (request === sequence.current && currentOwner.current === owner) {
+      setResult((previous) => ({
+        owner,
+        list: previous.owner === owner ? previous.list : [],
+        loaded: true,
+        error: "Could not load your saved addresses. Please retry.",
+      }));
+    }
+    return [];
   }, [owner]);
   useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0);
